@@ -317,20 +317,17 @@ for stale-state conflicts and recovery boundaries.
 
 ## Model Discovery And Runtime Settings
 
-Use `client.models.list()` for registered graph IDs. Direct LGOS model objects
-also expose the namespaced `lgos` extension. Retrieve a
-selected model to discover its settings descriptor:
+Use `client.models.list()` for registered graph IDs. Each LGOS model object
+also has the namespaced `lgos` extension with its description, features, and
+settings descriptor:
 
 ```python
-model = client.models.retrieve("my-settings-graph")
-extension = (model.model_extra or {}).get("lgos")
-settings = (
-    extension.get("client_settings") if isinstance(extension, dict) else None
-)
-
-if isinstance(settings, dict):
-    print(settings["json_schema"])
-    print(settings["defaults"])
+for model in client.models.list():
+    extension = (model.model_extra or {}).get("lgos", {})
+    print(model.id, extension.get("description"))
+    if settings := extension.get("client_settings"):
+        print(settings["json_schema"])
+        print(settings["defaults"])
 ```
 
 `metadata.lgos_settings` is JSON text, not a nested metadata

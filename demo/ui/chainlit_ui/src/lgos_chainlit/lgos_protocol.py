@@ -9,7 +9,7 @@ Authoritative LGOS sources:
 
 * Public protocol names:
   https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/src/langgraph_openai_serve/protocol.py
-* Model-detail extension schema:
+* Model extension schema:
   https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/src/langgraph_openai_serve/api/models/schemas.py
 * Graph feature values:
   https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/src/langgraph_openai_serve/graph/features.py
@@ -67,7 +67,7 @@ def _settings_or_none(
 
 
 class LangGraphModelExtension(BaseModel):
-    """Forward-compatible LGOS extension returned by model retrieval."""
+    """Forward-compatible LGOS extension of a listed model."""
 
     model_config = ConfigDict(allow_inf_nan=False, extra="ignore")
 

@@ -8,8 +8,8 @@ deployment's ASGI server or ingress proxy.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/v1/models` | List registered graph models with LGOS descriptions, features, and tool names. |
-| `GET` | `/v1/models/{model}` | Retrieve one model with the required LGOS metadata extension. |
+| `GET` | `/v1/models` | List registered graph models with their LGOS metadata extension. |
+| `GET` | `/v1/models/{model}` | Retrieve one model, as the list has it. |
 | `POST` | `/v1/responses` | Run a graph now or accept an opted-in background Response. |
 | `GET` | `/v1/responses/{response_id}` | Retrieve an authorized background Response, or stream its events with `stream=true` and `starting_after`. |
 | `POST` | `/v1/responses/{response_id}/cancel` | Cancel an active background Response; a finished one returns `400`. |
@@ -146,7 +146,7 @@ package. See
 - `features`: `GraphFeature` values that enable optional server behavior or
   advertise graph input and client-tool capabilities.
 - `client_settings`: explicit public `ClientSettings` model class advertised by
-  model retrieval.
+  model listing and retrieval.
 - `server_tools`: allowlist of server-executed tool names, advertised as
   `lgos.server_tools`. A registered custom tool is selected with the Responses
   `custom` type and name; `web_search` uses its built-in type. The graph owns
@@ -368,7 +368,7 @@ request. Without
 combine them with server-derived identity, authorization, database clients, and
 other dependencies.
 
-The serialized descriptor appears only on model retrieval as
+The serialized descriptor appears on model listing and retrieval as
 `lgos.client_settings`, with `json_schema` and `defaults` fields. All client
 settings use the fixed `metadata.lgos_settings` key. Clients use the
 descriptor's validated `defaults` object as the baseline; `default` keywords

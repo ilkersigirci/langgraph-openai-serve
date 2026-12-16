@@ -27,9 +27,9 @@ The implemented endpoints are listed in [Reference](../reference.md).
 
 The [OpenAI Model object](https://developers.openai.com/api/reference/resources/models)
 has no `metadata` field. LGOS keeps its standard fields unchanged and places
-feature discovery in a namespaced extension on model-list and
-model-retrieval responses. Runtime settings remain detail-only. Tools are
-advertised by name only; clients still select them per request:
+feature discovery in a namespaced extension, the same on every model-list entry
+and on model retrieval. Tools are advertised by name only; clients still select
+them per request:
 
 ```json
 {
@@ -70,8 +70,7 @@ advertised by name only; clients still select them per request:
 
 The standard OpenAI Model object has no description field. The required
 `GraphConfig.description` is therefore exposed as
-`lgos.description` on both list entries and detailed model
-responses. It is API-owned presentation text; clients decide how to render it.
+`lgos.description`. It is API-owned presentation text; clients decide how to render it.
 
 `GraphConfig.features` is the single declaration for optional runtime behavior
 and client capabilities. Model listing and retrieval serialize it for
@@ -97,21 +96,17 @@ as [`display_file`](#files-and-display_file); a client offers it only when it
 implements that name. The lists carry no descriptions or schemas: the graph
 owns its server tools, and the client owns its functions.
 
-`GET /v1/models` remains lightweight. Every entry contains the standard `id`,
-`object`, `created`, and `owned_by` fields plus a small
-`lgos` object with `description`, `features`, `server_tools`, and
-`client_tools`. Client-settings schemas remain detail-only.
-Every successful LGOS `GET /v1/models/{model}` response includes the complete
-`lgos` extension, even when its feature and tool lists are empty and it
-has no client settings. A client of this API reads descriptions from the list
-and retrieves the selected model details through the same OpenAI client.
-This keeps large schemas out of list responses and keeps internal or
-secret-bearing runtime context out of discovery.
+`GET /v1/models` returns every graph complete, so a client needs one request
+however many graphs there are. Every entry contains the standard `id`,
+`object`, `created`, and `owned_by` fields plus the `lgos` object, even when its
+feature and tool lists are empty. `client_settings` is present only for graphs
+that have public settings. `GET /v1/models/{model}` returns the same object for
+one graph.
 
 [OpenAI treats added response properties as backward-compatible](https://developers.openai.com/api/reference/overview#backwards-compatibility).
 Direct JavaScript clients can read the property normally, and the
 [OpenAI Python SDK exposes it through `model_extra`](https://github.com/openai/openai-python#making-customundocumented-requests).
-An intermediary may rebuild a retrieved model from the standard fields and drop
+An intermediary may rebuild models from the standard fields and drop
 extensions. For one LGOS deployment, a client can use one OpenAI base URL for
 model listing, model retrieval, Responses, and Chat Completions. A federating
 gateway may expose a normalized catalog for provider and model
@@ -132,8 +127,7 @@ Concrete gateway configurations and native Responses requirements are documented
 
 !!! warning "Limited functionality signal"
 
-    A missing description in model listing or missing or invalid
-    `lgos` metadata on model retrieval means the configured
+    Missing or invalid `lgos` metadata on a listed model means the configured
     endpoint is not preserving the optional LGOS discovery contract. A UI may
     continue plain Responses text, but it must visibly label the model or chat
     as **Limited functionality** and must not assume runtime settings, file
