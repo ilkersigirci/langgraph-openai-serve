@@ -105,7 +105,7 @@ compose-config:
     for gateway in litellm bifrost; do
         export OPENAI_GATEWAY_TYPE="$gateway"
         # Compose ignores COMPOSE_PROFILES once any --profile flag is given.
-        options=(--env-file .env.example --profile "$gateway" --profile background)
+        options=(--env-file .env.example --profile "$gateway" --profile openwebui --profile background)
         {{ compose_command }} "${options[@]}" config --quiet
         {{ compose_dev_command }} "${options[@]}" config --quiet
         {{ compose_command }} -f docker/compose/otel.yml "${options[@]}" config --quiet
@@ -261,6 +261,7 @@ compose dev='false' otel='false' sso='false' chainlit_utils='false' *up_args:
     services="$("${compose[@]}" config --services)"
     gateway_service="$(sed -n -e '/^lgos-litellm$/p' -e '/^lgos-bifrost$/p' <<< "$services")"
     background_service="$(sed -n '/^lgos-background-worker$/p' <<< "$services")"
+    openwebui_service="$(sed -n '/^lgos-openwebui$/p' <<< "$services")"
     background_services=()
     if [[ -n "$background_service" ]]; then
         background_services+=("$background_service")
@@ -296,8 +297,12 @@ compose dev='false' otel='false' sso='false' chainlit_utils='false' *up_args:
     esac
     "${compose[@]}" up --wait "${up_args[@]}" lgos-postgres-mcp lgos-demo-api lgos-api-coding-agent lgos-files-api "${background_services[@]}"
 
-    "${compose[@]}" up --wait --no-deps "${up_args[@]}" lgos-openwebui
-    just sync-openwebui
+    # A shared Open WebUI keeps the Functions its operator installed, which
+    # already list this stack's models.
+    if [[ -n "$openwebui_service" ]]; then
+        "${compose[@]}" up --wait --no-deps "${up_args[@]}" lgos-openwebui
+        just sync-openwebui
+    fi
 
 # Stop and remove every demo stack variant.
 [group('docker dev')]

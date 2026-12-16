@@ -219,7 +219,7 @@ Compose runs the image unchanged, with a data volume that keeps users, chats,
 uploads, and the installed Functions. `just demo/sync-openwebui` installs the
 two Functions under `demo/ui/openwebui/src/lgos_openwebui/functions/`, `generic`
 and the `uservalves_simple` example, through Open WebUI's API, and
-`just demo/compose` runs it once Open WebUI is up. Rerun it after changing a
+`just demo/compose` runs it once the bundled Open WebUI is up. Rerun it after changing a
 Function or the gateway settings; Open WebUI needs no restart. The Generic
 Function's `function.py` holds its frontmatter, and its modules are flattened
 into one executable source string at sync time.
@@ -244,6 +244,13 @@ patched image, such as one on another machine that serves graphs under another
 model namespace. The
 [standalone project README](https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/demo/ui/openwebui/README.md#sync-a-deployment)
 describes its options, credentials, and the Open WebUI settings it expects.
+
+One deployed Open WebUI can serve every developer's stack: its Pipe lists
+every model the gateway serves under its namespace, such as a developer's
+`lgos/alice/<graph>` beside production's `lgos/<graph>`, so only its operator
+runs the sync there. Developers' stacks leave the `openwebui` profile out, and
+`just demo/compose` then neither starts Open WebUI nor replaces its Functions;
+see [shared services](shared-services.md).
 
 ### Gateway Catalog
 

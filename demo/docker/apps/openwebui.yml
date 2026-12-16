@@ -1,5 +1,7 @@
 services:
   lgos-openwebui:
+    # A stack that uses a shared Open WebUI leaves the profile out.
+    profiles: [openwebui]
     container_name: lgos-openwebui
     image: $DEMO_OPENWEBUI_IMAGE
     restart: "no"

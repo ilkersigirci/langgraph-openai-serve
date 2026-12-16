@@ -79,7 +79,7 @@ explains each setting and the image's patches.
 
 ## Demo
 
-`just demo/compose` runs `just demo/sync-openwebui` once Open WebUI is up; rerun
+`just demo/compose` runs `just demo/sync-openwebui` once its bundled Open WebUI is up; rerun
 it after editing a Function. The demo also installs the **UserValves Simple /
 simple-graph** example with `--include-demo-functions`. The SSO overlay turns
 password sign-in off, so set `DEMO_OPENWEBUI_SYNC_API_KEY` to an SSO admin's API

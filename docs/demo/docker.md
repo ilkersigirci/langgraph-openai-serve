@@ -67,7 +67,8 @@ settings](reference.md#opentelemetry-settings).
     ```
 
     The command starts the gateway first, then the LGOS services, Chainlit,
-    and DBHub, then Open WebUI, and installs its Functions.
+    and DBHub. With the `openwebui` profile, it then starts Open WebUI and
+    installs its Functions.
     Services remain running in the background.
 
     Set `DEMO_IMAGE_TAG` in `demo/.env` to select one
@@ -223,7 +224,7 @@ UI's settings.
     alongside the selected gateway:
 
     ```dotenv
-    COMPOSE_PROFILES=${OPENAI_GATEWAY_TYPE},background
+    COMPOSE_PROFILES=${OPENAI_GATEWAY_TYPE},openwebui,background
     LGOS_BACKGROUND=hatchet
     HATCHET_CLIENT_TOKEN=...
     ```
@@ -272,15 +273,20 @@ UI's settings.
 
 === "External LiteLLM"
 
-    Set these values in `demo/.env` to reuse an existing LiteLLM gateway:
+    Set the **THIS STACK** block of `demo/.env` for your environment.
+    Use your own stack name, a virtual key, and the Files service configured
+    on the gateway.
 
     ```dotenv
+    DEMO_ENVIRONMENT=alice
     OPENAI_GATEWAY_TYPE=litellm
     COMPOSE_PROFILES=
     OPENAI_GATEWAY_BASE_URL=https://litellm.example.com
-    DEMO_GATEWAY_HOST_URL=https://litellm.example.com
+    DEMO_GATEWAY_HOST_URL=${OPENAI_GATEWAY_BASE_URL}
     OPENAI_GATEWAY_API_KEY=TO_BE_FILLED
     DEMO_OPENWEBUI_FILES_PROVIDER=litellm_proxy
+    DEMO_API_FILES_BASE_URL=https://files.example.com/v1
+    DEMO_API_FILES_DOCKER_URL=${DEMO_API_FILES_BASE_URL}
     ```
 
     Use the gateway root without `/v1`. Both UIs share the gateway type, base
@@ -301,13 +307,12 @@ UI's settings.
     expose DBHub only on a private address reachable by that gateway.
 
     `just demo/compose` (or the same command with `--dev`) starts
-    the demo APIs, Files service, Chainlit, and DBHub, then starts Open WebUI
-    and installs its Functions. An empty
-    `COMPOSE_PROFILES` disables both bundled gateways;
-    the template normally selects one through
-    `COMPOSE_PROFILES=${OPENAI_GATEWAY_TYPE}`. Then
-    [add the demo API](../how-to-guides/openai-proxies.md#add-lgos-to-litellm) to
-    the external gateway.
+    the demo APIs, Files service, Chainlit, and DBHub. Empty `COMPOSE_PROFILES`
+    leaves both bundled gateways and Open WebUI off. Set it to `openwebui`
+    to start a local Open WebUI and install its Functions.
+
+    Then have the demo API added to that gateway as `lgos/alice/*`; see
+    [shared services](shared-services.md) for the steps and access controls.
 
     For Files, adapt the
     `files_settings` in [`docker/configs/litellm/config.yaml`](https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/demo/docker/configs/litellm/config.yaml)

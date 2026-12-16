@@ -41,7 +41,7 @@ integration commands:
 | `just demo/chainlit [--port <port>]` | Apply Chainlit migrations and run the local UI process |
 | `just demo/marimo [--editable]` | Open the API notebook workspace |
 | `just demo/sync-openwebui [<arguments>]` | Install the Open WebUI Functions through its API and set the Pipe's gateway valves; see [Open WebUI setup](open-webui.md#setup) |
-| `just demo/compose` | Start the default stack in dependency order, install the Open WebUI Functions, and leave it healthy in the background |
+| `just demo/compose` | Start the stack in dependency order and install the Open WebUI Functions when the `openwebui` profile is active |
 | `just demo/compose --dev` | Build this checkout and run the same ordered startup |
 | `just demo/compose --otel` | Run the ordered default stack with the OTEL overlay |
 | `just demo/compose --dev --otel` | Build the checkout and run the ordered stack with the OTEL overlay |
@@ -87,10 +87,11 @@ Open WebUI always runs its pinned published image. See the
 [Chainlit](chainlit.md#run-the-ui) and [Open WebUI](open-webui.md#setup) guides.
 
 `just demo/test-litellm --editable` and
-`just demo/test-bifrost --editable` run the focused OpenAI SDK
-checks.
-`just demo/test-background-gateway --editable` selects the route and model from
-`OPENAI_GATEWAY_TYPE`; use `--base-url` and `--model` to override them.
+`just demo/test-bifrost --editable` run the OpenAI SDK checks for the
+respective bundled gateway. `just demo/test-background-gateway --editable`
+selects the route from `OPENAI_GATEWAY_TYPE` and calls `lgos/background-mock`.
+Override them with `--base-url` and `--model`, for example
+`--model lgos/alice/background-mock` on a shared LiteLLM.
 `OPENAI_GATEWAY_TYPE=litellm|bifrost` selects the
 gateway used by both maintained UIs. Responses and Files use its normal
 managed/native routes, and each graph's metadata is read through
@@ -102,12 +103,13 @@ managed/native routes, and each graph's metadata is read through
 | Setting | Purpose |
 | --- | --- |
 | `DEMO_IMAGE_TAG` | Tag selected for the published demo images; the coding-agent image is built locally |
+| `DEMO_ENVIRONMENT` | Lowercase stack name, `local` by default, that sets the Hatchet namespace and telemetry environment. Give each stack on [shared services](shared-services.md) its own |
 | `PUID` | Host user ID used by Compose services |
 | `PGID` | Host group ID used by Compose services |
 | `LGOS_*_PORT` | Host ports for the gateway, database, UIs, demo APIs, and Files API |
 | `DEMO_GATEWAY_HOST_URL` | Gateway root used by the local Chainlit, API, worker, and notebook processes and integration tests |
 | `OPENAI_GATEWAY_TYPE` | Gateway used by the demo UIs and model clients: `litellm` or `bifrost` |
-| `COMPOSE_PROFILES` | Native Compose profiles; `.env.example` selects the bundled gateway via `${OPENAI_GATEWAY_TYPE}`. Leave empty to use an existing gateway |
+| `COMPOSE_PROFILES` | Native Compose profiles; `.env.example` selects the bundled gateway via `${OPENAI_GATEWAY_TYPE}` and the bundled Open WebUI via `openwebui`. Leave either out to use a deployed one |
 | `OPENAI_GATEWAY_BASE_URL` | Required gateway root without `/v1`; the example uses the selected service's Compose DNS name |
 | `OPENAI_GATEWAY_API_KEY` | Shared static credential used by both UIs for model discovery, Responses, Files, speech, and MCP unless the [SSO overlay](docker.md#sso-overlay) sends each user's token; the bundled LiteLLM configuration uses it as its demo master key and Bifrost loads it as its scoped demo virtual key |
 | `DEMO_GRAPH_GATEWAY_API_KEY` | Gateway credential the graph and coding-agent APIs use for their model calls. Defaults to `OPENAI_GATEWAY_API_KEY`; with the [SSO overlay](docker.md#sso-overlay) or in production, create a dedicated non-admin key in the gateway so the APIs never hold its admin key |
@@ -156,10 +158,10 @@ optionally together with `--dev`:
 | --- | --- |
 | `OTEL_COLLECTOR_GATEWAY_ENDPOINT` | Required. OTLP/HTTP base URL for the host or platform gateway |
 | `OTEL_SERVICE_NAMESPACE` | Namespace default for application and Collector signals |
-| `OTEL_DEPLOYMENT_ENVIRONMENT` | Environment default for application and Collector signals |
 | `OTEL_HOST_NAME` | Required. Stable host identity added by the local Collector |
 
-The OTEL overlay uses the OpenTelemetry `always_on` sampler, so application
+`DEMO_ENVIRONMENT` sets the `deployment.environment.name` of application and
+Collector signals. The OTEL overlay uses the OpenTelemetry `always_on` sampler, so application
 traces are exported without SDK sampling. The selected remote backend owns
 retention.
 
@@ -190,8 +192,9 @@ Graph-specific settings use the `DEMO_API_` prefix:
 | `DEMO_API_WEB_SEARCH_BACKEND` | `http` for self-hosted search or `openai` for the upstream Responses tool |
 | `DEMO_API_WEB_SEARCH_URL` | SearXNG or Degoog JSON search endpoint used by the `http` backend |
 | `DEMO_API_FILES_BASE_URL` | Central Files API read by the `file-input` and `deep-research` graphs. |
+| `DEMO_API_FILES_DOCKER_URL` | The same Files API for the API containers. It must be the gateway's Files provider, which stores the attachments graphs receive by file ID. |
 | `HATCHET_CLIENT_TOKEN` | Hatchet's native client credential shared by the demo API and worker; leave it out of committed files outside this local template. |
-| `HATCHET_CLIENT_NAMESPACE` | Native Hatchet resource prefix shared by the demo API and worker. |
+| `HATCHET_CLIENT_NAMESPACE` | Native Hatchet resource prefix shared by the demo API and worker; `.env.example` derives it from `DEMO_ENVIRONMENT`, so a worker runs only its own stack's jobs. |
 | `HATCHET_CLIENT_OPENTELEMETRY_EXCLUDED_ATTRIBUTES` | Native SDK JSON list of span attributes to omit. The demo defaults to `["payload","additional_metadata"]`; trace propagation is preserved. |
 
 The background demo uses the `create_hatchet_task` defaults: 30-minute
@@ -207,7 +210,9 @@ without them, the final answer still arrives when the run ends.
 The API serves the OpenAI routes at the package's default `/v1` prefix, which
 the gateway wiring assumes. It also reads the package-owned
 `LGOS_OPENAI_API_DOCS_ENABLED` and `LGOS_ENABLE_LANGFUSE` settings documented
-in the package [Reference](../reference.md#settings). Its settings model supports
+in the package [Reference](../reference.md#settings). Langfuse's native
+`LANGFUSE_TRACING_ENVIRONMENT`, which `.env.example` derives from
+`DEMO_ENVIRONMENT`, labels the traces of the demo API, worker, and coding agent. Its settings model supports
 a local `.env` file; the installed LGOS package itself reads only process
 environment values or explicit constructor arguments.
 

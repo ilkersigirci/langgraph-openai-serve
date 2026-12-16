@@ -55,16 +55,11 @@ default. Configurable defaults live in `demo/.env.example`, not in task-runner o
 Compose fallbacks. Set
 `DEMO_LITELLM_IMAGE` in `demo/.env` to another compatible image if needed.
 
-`COMPOSE_PROFILES=${OPENAI_GATEWAY_TYPE}` in `demo/.env.example` starts the selected
-bundled gateway through Docker Compose's native profiles. To reuse an existing
-LiteLLM gateway, keep `OPENAI_GATEWAY_TYPE=litellm` and
-`DEMO_OPENWEBUI_FILES_PROVIDER=litellm_proxy`, set `COMPOSE_PROFILES=` and
-`OPENAI_GATEWAY_BASE_URL` and `DEMO_GATEWAY_HOST_URL` to its HTTPS root (without
-`/v1`), and provide
-its shared key through `OPENAI_GATEWAY_API_KEY` and a dedicated non-admin key
-for the graph APIs through `DEMO_GRAPH_GATEWAY_API_KEY`. Chainlit can use that key with
-mock or SSO login, or enable [delegated OAuth](https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/docs/demo/chainlit.md#persistence-and-login).
-This mode starts no gateway container.
+`COMPOSE_PROFILES=${OPENAI_GATEWAY_TYPE},openwebui` in `demo/.env.example` starts the
+selected bundled gateway and Open WebUI through Docker Compose's native profiles.
+For a deployed LiteLLM and Open WebUI, use the `Shared:` settings in the
+**THIS STACK** block. See [shared services](https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/docs/demo/shared-services.md)
+for networking and personal stacks.
 
 The gateway configurations under `docker/configs/` route to both graph APIs, so
 graph changes need no gateway change. See the
@@ -196,8 +191,9 @@ just demo/compose
 ```
 
 The command leaves a healthy stack running in the background. It starts the
-selected gateway, then the LGOS services and Chainlit, then Open WebUI, and
-installs its Functions. The stack publishes the gateway on
+selected gateway, then the LGOS services and Chainlit. With the
+`openwebui` profile it also starts
+Open WebUI and installs its Functions. The stack publishes the gateway on
 port 3000, PostgreSQL on 3001, Chainlit on 3002, Open WebUI on 3003,
 `lgos-demo-api` on 3004, and the Files API on 3006. `OPENAI_GATEWAY_TYPE` selects
 the UI gateway.
