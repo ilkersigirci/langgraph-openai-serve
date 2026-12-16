@@ -1,11 +1,8 @@
 """Gateway routing and model catalog coverage."""
 
-import json
-
 import httpx2
 import pytest
 from openai import OpenAIError
-from pydantic import ValidationError
 
 from lgos_chainlit import clients
 from lgos_chainlit.gateway import gateway_config
@@ -31,40 +28,46 @@ def test_each_gateway_uses_its_native_responses_and_files_routing(
     )
 
 
-async def test_bifrost_catalog_preserves_provider_metadata(
+async def test_bifrost_models_carry_the_metadata_of_the_api_behind_them(
     monkeypatch: pytest.MonkeyPatch,
-    fake_gateway,
 ) -> None:
     monkeypatch.setattr(
         clients, "gateway", gateway_config("bifrost", "https://gateway.example")
     )
-    graph = {
-        "id": "graph",
-        "object": "model",
-        "created": 1,
-        "owned_by": "langgraph-openai-serve",
-        "additional_attributes": {
-            "description": "Graph",
-            "lgos": json.dumps({"description": "Graph", "features": []}),
-        },
-    }
-    catalog = [
-        {**graph, "id": "lgos/graph"},
-        {**graph, "id": "lgos/coding-agent", "owned_by": None},
-        {**graph, "id": "gpt-5", "owned_by": "openai"},
-    ]
-    fake_gateway.replies += [
-        httpx2.Response(200, json={"object": "list", "data": catalog})
-    ]
+    metadata = {"description": "Graph", "features": []}
+    apis = {"lgos": ["graph", "other"], "coding-agent": ["agent"]}
 
-    models = await clients.list_models()
+    def gateway(request: httpx2.Request) -> httpx2.Response:
+        if request.url.path == "/v1/models":
+            catalog = [
+                {"id": "lgos/graph", "owned_by": "langgraph-openai-serve"},
+                {"id": "lgos/other", "owned_by": "langgraph-openai-serve"},
+                # An alias names the provider and graph it stands for.
+                {"id": "lgos/coding-agent", "alias": "coding-agent/agent"},
+                {"id": "lgos/offline", "alias": "offline/graph"},
+                {"id": "openai/gpt-5", "owned_by": "openai"},
+            ]
+            return httpx2.Response(200, json={"object": "list", "data": catalog})
+        assert request.url.path == "/openai_passthrough/v1/models"
+        provider = request.headers["x-model-provider"]
+        if provider == "offline":
+            return httpx2.Response(502, json={"error": {"message": "unreachable"}})
+        # Each API is read once, however many models it has.
+        own = [{"id": graph, "lgos": metadata} for graph in apis.pop(provider)]
+        return httpx2.Response(200, json={"object": "list", "data": own})
 
-    assert [model.id for model in models] == ["lgos/graph", "lgos/coding-agent"]
-    assert (models[1].model_extra or {})["lgos"] == {
-        "description": "Graph",
-        "features": [],
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(gateway)) as http:
+        monkeypatch.setattr(
+            clients, "v1_client", clients.v1_client.with_options(http_client=http)
+        )
+        models = await clients.list_models()
+
+    assert {model.id: (model.model_extra or {}).get("lgos") for model in models} == {
+        "lgos/graph": metadata,
+        "lgos/other": metadata,
+        "lgos/coding-agent": metadata,
+        "lgos/offline": None,
     }
-    assert [request.url.path for request in fake_gateway.requests] == ["/v1/models"]
 
 
 async def test_model_retrieval_rejects_a_model_missing_from_the_native_catalog(
@@ -82,45 +85,42 @@ async def test_model_retrieval_rejects_a_model_missing_from_the_native_catalog(
         await clients.retrieve_model("lgos/simple-graph")
 
 
-async def test_litellm_model_info_owns_catalog_and_preserves_public_names(
-    fake_gateway,
+async def test_litellm_lists_the_models_with_their_metadata(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     metadata = {"description": "Graph", "features": []}
-    names = ["graph", "research/namespace/graph"]
-    deployments = [
-        {"model_name": name, "model_info": {"lgos": metadata}} for name in names
-    ]
-    payload = {
-        "data": [
-            *deployments,
-            deployments[0],
-            {"model_name": "gpt-5", "model_info": {}},
+
+    def gateway(request: httpx2.Request) -> httpx2.Response:
+        assert request.headers["Authorization"] == "Bearer test-api-key"
+        assert request.url.path == "/v1/models"
+        catalog = [
+            {"id": "lgos/graph", "lgos": metadata},
+            {"id": "lgos/alice/graph", "lgos": metadata},
+            {"id": "lgos/offline"},
+            {"id": "gpt-5"},
         ]
+        return httpx2.Response(200, json={"object": "list", "data": catalog})
+
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(gateway)) as http:
+        monkeypatch.setattr(
+            clients, "v1_client", clients.v1_client.with_options(http_client=http)
+        )
+        models = await clients.list_models()
+        retrieved = await clients.retrieve_model("lgos/alice/graph")
+        with pytest.raises(OpenAIError, match="not available"):
+            await clients.retrieve_model("lgos/removed")
+
+    assert {model.id: (model.model_extra or {}).get("lgos") for model in models} == {
+        "lgos/graph": metadata,
+        "lgos/alice/graph": metadata,
+        "lgos/offline": None,
     }
-    fake_gateway.replies += [httpx2.Response(200, json=payload) for _ in range(3)]
-
-    models = await clients.list_models()
-    retrieved = await clients.retrieve_model(names[1])
-    with pytest.raises(OpenAIError, match="not available"):
-        await clients.retrieve_model("removed")
-
-    assert [model.id for model in models] == names
-    assert retrieved.id == names[1]
+    assert retrieved.id == "lgos/alice/graph"
     assert (retrieved.model_extra or {})["lgos"] == metadata
-    assert {
-        (request.method, request.url.path, request.headers["Authorization"])
-        for request in fake_gateway.requests
-    } == {("GET", "/model/info", "Bearer test-api-key")}
 
 
-@pytest.mark.parametrize("status", [403, 200], ids=["forbidden", "invalid-payload"])
-async def test_litellm_catalog_errors_do_not_fall_back_to_other_routes(
-    fake_gateway,
-    status: int,
-) -> None:
-    fake_gateway.replies.append(httpx2.Response(status, json={"error": "unavailable"}))
+async def test_a_failed_model_list_is_an_error(fake_gateway) -> None:
+    fake_gateway.replies.append(httpx2.Response(403, json={"error": "unavailable"}))
 
-    with pytest.raises(OpenAIError if status == 403 else ValidationError):
+    with pytest.raises(OpenAIError):
         await clients.list_models()
-
-    assert [request.url.path for request in fake_gateway.requests] == ["/model/info"]

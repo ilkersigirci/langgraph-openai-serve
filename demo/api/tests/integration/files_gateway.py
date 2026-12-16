@@ -25,6 +25,8 @@ async def assert_document_extraction_contract(
             file=("notes.md", NOTES), purpose="user_data"
         )
         try:
+            listed = client.files.list(purpose="user_data")
+            assert uploaded.id in {item.id async for item in listed}
             processed = await client.files.wait_for_processing(
                 uploaded.id, poll_interval=0.2, max_wait_seconds=30
             )

@@ -169,6 +169,13 @@ services:
         condition: service_started
 
   lgos-bifrost:
+    volumes:
+      - type: bind
+        source: ../configs/bifrost/otel.json
+        target: /app/otel.json
+        read_only: true
+        bind:
+          create_host_path: false
     networks:
       - default
       - lgos-otel-ingest

@@ -25,6 +25,20 @@ seconds, then cancels the rest and shuts down cleanly before Compose's
 need the same order: keep their grace period, such as Kubernetes'
 `terminationGracePeriodSeconds`, above the Uvicorn timeout.
 
+## LiteLLM
+
+With the [`homeserver-litellm` image](https://ilkersigirci.github.io/langgraph-openai-serve/latest/how-to-guides/openai-proxies/#add-lgos-to-litellm),
+one model in the LiteLLM Admin UI covers every graph, including those you add
+later: map `{{ cookiecutter.project_name }}/*` to `litellm_proxy/*` with this API's private
+`/v1` URL, and add `{{ cookiecutter.project_name }}` to LiteLLM's
+`UPSTREAM_MODEL_METADATA_PREFIXES`. The linked guide lists every field, and the
+per-graph setup for the official LiteLLM image.
+
+The example API has no authentication and Compose binds it to loopback by
+default. Restrict access to the gateway. After an upgrade, the API's
+`GET /v1/version` reports the installed `{{ cookiecutter.project_name }}` version
+from `pyproject.toml`.
+
 ## Background execution
 
 Set `LGOS_BACKGROUND=hatchet` and `HATCHET_CLIENT_TOKEN` for an existing Hatchet

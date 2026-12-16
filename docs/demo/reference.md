@@ -40,11 +40,9 @@ integration commands:
 | `just demo/test-openwebui` | Check the Open WebUI sync and the Generic Pipe against the running stack after an Open WebUI image change |
 | `just demo/chainlit [--port <port>]` | Apply Chainlit migrations and run the local UI process |
 | `just demo/marimo [--editable]` | Open the API notebook workspace |
-| `just demo/sync-litellm [--dev] -- <arguments>` | Run the one-shot container to reconcile all LGOS catalogs in one LiteLLM namespace; see [model sync](litellm-sync.md) |
-| `just demo/sync-bifrost [--dev]` | Regenerate pricing and synchronize all LGOS graph catalogs into Bifrost |
 | `just demo/sync-openwebui [<arguments>]` | Install the Open WebUI Functions through its API and set the Pipe's gateway valves; see [Open WebUI setup](open-webui.md#setup) |
-| `just demo/compose` | Start the default stack in dependency order, run its gateway-specific syncs, and leave it healthy in the background |
-| `just demo/compose --dev` | Build this checkout and run the same ordered startup and sync |
+| `just demo/compose` | Start the default stack in dependency order, install the Open WebUI Functions, and leave it healthy in the background |
+| `just demo/compose --dev` | Build this checkout and run the same ordered startup |
 | `just demo/compose --otel` | Run the ordered default stack with the OTEL overlay |
 | `just demo/compose --dev --otel` | Build the checkout and run the ordered stack with the OTEL overlay |
 | `just demo/compose --sso` | Run the ordered stack with OIDC login and each user's token sent to the gateway; combine with `--dev` or `--otel` |
@@ -95,9 +93,9 @@ checks.
 `OPENAI_GATEWAY_TYPE`; use `--base-url` and `--model` to override them.
 `OPENAI_GATEWAY_TYPE=litellm|bifrost` selects the
 gateway used by both maintained UIs. Responses and Files use its normal
-managed/native routes. LiteLLM metadata comes from native `/model/info` after
-[model sync](litellm-sync.md); Bifrost metadata comes from native `/v1/models`
-after [catalog sync](bifrost.md#declarative-model-metadata).
+managed/native routes, and each graph's metadata is read through
+[LiteLLM](../how-to-guides/openai-proxies.md#add-lgos-to-litellm) or
+[Bifrost](bifrost.md#model-metadata).
 
 ## Stack Settings
 
@@ -122,14 +120,12 @@ after [catalog sync](bifrost.md#declarative-model-metadata).
 | `LGOS_MCP_DB_PASSWORD` | Password for the dedicated read-only `lgos_mcp` PostgreSQL login; DBHub receives it through an interpolated individual connection field, so URL encoding is not required |
 | `LGOS_MCP_AUTH_TOKEN` | Internal bearer token used by LiteLLM or Bifrost when it connects to DBHub |
 | `DEMO_CHAINLIT_ENABLE_OAUTH_TOKEN_FORWARDING` | Forward the signed-in user's OAuth access token to the gateway instead of using the static Chainlit key when Chainlit runs outside Compose; the [SSO overlay](docker.md#sso-overlay) sets it. See [Chainlit login](chainlit.md#persistence-and-login) |
-| `LITELLM_SYNC_BASE_URL` | Native LiteLLM administrator-key root reachable from the deployment sync container |
 | `DEMO_SSO_ISSUER` | The OIDC issuer of the [SSO overlay](docker.md#sso-overlay), shared by both UIs' logins and LiteLLM's token validation, which finds its signing keys through the issuer's discovery document |
 | `LITELLM_OIDC_AUDIENCE` | Audience those tokens must carry; both UIs request it with the `llm:invoke` scope the bundled LiteLLM requires |
 | `DEMO_LITELLM_URL` | Public LiteLLM URL for its Admin UI SSO login with the SSO overlay |
 | `LITELLM_CLIENT_ID`, `LITELLM_CLIENT_SECRET` | LiteLLM's OIDC client for that login |
 | `DEMO_LITELLM_OAUTH_AUTHORIZATION_ENDPOINT`, `DEMO_LITELLM_OAUTH_TOKEN_ENDPOINT`, `DEMO_LITELLM_OAUTH_USERINFO_ENDPOINT` | The provider's endpoints for that login; LiteLLM does not use discovery |
-| `LITELLM_MASTER_KEY` | Credential for model synchronization only. Export external admin keys from CI or the operator environment, not the shared UI `demo/.env` |
-| `BIFROST_ADMIN_USERNAME`, `BIFROST_ADMIN_PASSWORD` | Admin account for Bifrost's dashboard and management API, read by its `governance.auth_config`; the catalog sync and Compose's startup reconciliation sign in with it. Replace the demo values before exposing Bifrost |
+| `BIFROST_ADMIN_USERNAME`, `BIFROST_ADMIN_PASSWORD` | Admin account for Bifrost's dashboard and management API, read by its `governance.auth_config`; Compose's startup reconciliation signs in with it. Replace the demo values before exposing Bifrost |
 | `DEMO_LITELLM_IMAGE` | Required image reference; change it in `demo/.env` to select another compatible image. See [Docker Compose](docker.md#demo-services) |
 | `RESTART_POLICY` | Restart policy for services configured by the OTEL overlay |
 | `DEMO_OPENWEBUI_IMAGE` | Required image reference; change it in `demo/.env` to select another compatible image. See [Open WebUI setup](open-webui.md#setup) |
@@ -138,16 +134,16 @@ after [catalog sync](bifrost.md#declarative-model-metadata).
 ## Integration Test Settings
 
 Live test recipes read their endpoints from the `DEMO_TEST_*` values in
-`demo/.env.example`. Their native options can override those defaults:
+`demo/.env.example`. The full gateway suites call the bundled gateway's
+`lgos/<graph>` models and expect every graph enabled. Their native options can override those defaults:
 
 ```bash
 just demo/test-postgres --uri postgresql://lgos:lgos@localhost:5432/lgos --editable
 just demo/test-direct --base-url http://localhost:3104/v1 --files-url http://localhost:3106/v1
-just demo/test-litellm --base-url https://litellm.example.com/v1 -- --verbose
+just demo/test-litellm --base-url http://localhost:3100/v1 -- --verbose
 ```
 
-Use `just --usage demo/test-bifrost` for the normalized and catalog endpoint
-options. `--editable` overlays the parent LGOS checkout;
+Use `just --usage demo/test-bifrost` for the endpoint options. `--editable` overlays the parent LGOS checkout;
 arguments after `--` go to pytest. CI can export `DEMO_API_TEST_POSTGRES_URI`
 and run `just demo/test-postgres --editable` without a dotenv file.
 

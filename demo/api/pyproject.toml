@@ -18,9 +18,6 @@ dependencies = [
     "rank-bm25>=0.2.2",
 ]
 
-[project.scripts]
-lgos-demo-api-sync-litellm = "lgos_demo_api.utils.sync_litellm:main"
-
 [dependency-groups]
 dev = [
     "ruff>=0.16.10",

@@ -17,20 +17,20 @@ its row. Package decisions live in
 
 | Choice | Why | Cost | Revisit when |
 | --- | --- | --- | --- |
-| Both UIs reach LGOS only through the gateway selected by `OPENAI_GATEWAY_TYPE`; neither connects to an API container or imports LGOS. | The demo exercises a real OpenAI-compatible edge, and UI inference cannot bypass the gateway's data plane. | LiteLLM rewrites error `type`, `param`, and `code`; Bifrost's normalized model detail omits LGOS extensions. | A gateway preserves LGOS metadata and errors unchanged. |
+| Both UIs reach LGOS only through the gateway selected by `OPENAI_GATEWAY_TYPE`; neither connects to an API container or imports LGOS. | The demo exercises a real OpenAI-compatible edge, and UI inference cannot bypass the gateway's data plane. | LiteLLM rewrites the error `message` and `code`, and each gateway needs its own setup to return LGOS metadata. | A gateway preserves LGOS metadata and errors unchanged. |
 
 ### LiteLLM
 
 | Choice | Why | Cost | Revisit when |
 | --- | --- | --- | --- |
-| Run the `homeserver-litellm` image and sync LGOS catalogs into native `model_info.lgos`. | The image preserves native Responses streaming and background lifecycles; the sync gives both UIs LGOS metadata through `/model/info`. | A custom image to maintain, and a sync to rerun after graph changes. | Upstream LiteLLM preserves streaming and background Responses. |
+| Run the `homeserver-litellm` image with one wildcard model per API. | The image preserves native Responses streaming and background lifecycles, and keeps each graph's LGOS metadata on `/v1/models`, so graph changes need no gateway change. | A custom image to maintain. | Upstream LiteLLM preserves streaming, background Responses, and custom model fields. |
 
 ### Bifrost
 
 | Choice | Why | Cost | Revisit when |
 | --- | --- | --- | --- |
 | One custom provider per API and a dedicated `lgos-files` provider. | Separate identities show independent APIs behind one endpoint; normalized Files need their own provider. | Clients keep the provider prefix in Responses model IDs because Bifrost ignores `x-model-provider` there, and send it as the `provider` query parameter on background retrieve and cancel. | Bifrost honors `x-model-provider` on Responses. |
-| Publish LGOS metadata as native `additional_attributes` on zero-priced pricing rows, written by one catalog job after Bifrost and the graph APIs are up. | Both UIs read complete metadata from one native `/v1/models` call, and the graph providers enable only model listing and native Responses. Bifrost stores attributes only on pricing rows, which only its datasheet creates. | A generated datasheet without Bifrost's public prices, an empty datasheet seeded before Bifrost's first start, a sync to rerun after graph changes or gateway restarts, and an undocumented management endpoint behind the admin account. | Bifrost attaches attributes without pricing rows or loads them from `config.json`. |
+| Read LGOS metadata through Bifrost's passthrough, limited to `GET /v1/models`. | The metadata is always live and needs only native configuration. | The UIs read one route per gateway, and follow a model's `alias` because routing rules do not apply to the passthrough. | Bifrost's own model list keeps custom fields. |
 
 ## Chainlit
 

@@ -160,9 +160,8 @@ demonstrate schema-driven per-chat settings.
     Set `OPENAI_GATEWAY_TYPE=litellm|bifrost` once for both demo UIs, and
     `DEMO_OPENWEBUI_FILES_PROVIDER` to that gateway's Files provider. LiteLLM
     uses managed Responses; Bifrost uses native Responses. Files also use the
-    selected gateway's normal route. Metadata comes from LiteLLM's native
-    `/model/info` or Bifrost's native `/v1/models` attributes. Neither
-    the Function nor Open WebUI connects directly to LGOS.
+    selected gateway's normal route, and each graph's metadata is read through
+    the gateway. Neither the Function nor Open WebUI connects directly to LGOS.
 
 ## Gateway MCP
 
@@ -248,27 +247,18 @@ describes its options, credentials, and the Open WebUI settings it expects.
 
 ### Gateway Catalog
 
-The gateway catalog must contain the LGOS metadata before it can be shown. For
-independently started components, first [sync LGOS model
-metadata](litellm-sync.md) when using LiteLLM; Bifrost publishes it with its
-[catalog sync](bifrost.md#declarative-model-metadata). The full-stack
-`just demo/compose [--dev] [--otel]` variants do this automatically.
-
-LiteLLM's managed `/v1/models` response is not the UI catalog. The Generic
-Pipe reads native `GET /model/info` with the
-[gateway credential](#gateway-credentials). Entries with
-`model_info.lgos` supply descriptions, features, and complete settings;
-`model_name` remains the inference ID. No provider allowlist, per-provider
-catalog URL, or LGOS fallback is used. Bifrost uses native `/v1/models`, and the
-Pipe decodes `additional_attributes.lgos`, a JSON string containing
-descriptions, features, and detailed client-settings schemas. Model
-descriptions come from each graph's required `GraphConfig.description`.
+The Generic Pipe lists the gateway's `GET /v1/models` with the
+[gateway credential](#gateway-credentials). The description, features, and
+client-settings schema come with that list from
+[LiteLLM](../how-to-guides/openai-proxies.md#add-lgos-to-litellm), and from each
+API's own list through the passthrough of [Bifrost](bifrost.md#model-metadata).
+A new or changed graph needs no gateway change. Model descriptions come from each
+graph's required `GraphConfig.description`. A model without valid metadata stays
+listed with **Limited functionality**.
 
 Choose an entry such as `lgos/simple-graph` to use Chat Variables. Its Open
-WebUI model ID is `generic.lgos/simple-graph`. LiteLLM sends the catalog's
-`model_name` unchanged for managed routing. Bifrost also receives the
-provider-qualified catalog ID unchanged on native Responses and selects the
-provider from its prefix.
+WebUI model ID is `generic.lgos/simple-graph`. The Pipe sends the gateway's own
+ID, `lgos/simple-graph`, unchanged with Responses requests.
 
 !!! note "Pinned Open WebUI contract"
 

@@ -97,7 +97,11 @@ runs inside its own process are progress statuses, not spans. W3C trace context
 connects requests across the UI, proxy, gateway, and API when every hop
 preserves `traceparent`.
 
-Bifrost's managed Responses route forwards `Idempotency-Key`, `traceparent`,
+Only `just demo/compose --otel` mounts `demo/docker/configs/bifrost/otel.json`
+and enables Bifrost's OpenTelemetry plugin through the admin API at startup.
+The default stack runs without a trace exporter.
+
+Bifrost's native Responses route forwards `Idempotency-Key`, `traceparent`,
 and `tracestate` through the explicit client header allowlist in
 `demo/docker/configs/bifrost/config.json`. The trace's root service,
 `lgos-chainlit` or `lgos-openwebui`, identifies the originating UI. Each UI also

@@ -1,10 +1,9 @@
 {
   "$schema": "https://www.getbifrost.ai/schema",
-  "framework": {
-    "pricing": {
-      "pricing_url": "file:///app/data/catalog/pricing.json"
-    }
-  },
+  "datasheet_overrides": [
+    {"provider": "openai", "model": "server-tool", "params_patch": {"supports_custom_tools": true, "supports_function_calling": true}},
+    {"provider": "openai", "model": "simple-graph", "params_patch": {"supports_custom_tools": true, "supports_function_calling": true}}
+  ],
   "client": {
     "enforce_auth_on_inference": true,
     "header_filter_config": {
@@ -138,13 +137,19 @@
           "models": ["*"],
           "weight": 1.0,
           "aliases": {
-            "coding-agent": "coding-agent"
+            "coding-agent": "coding-agent/coding-agent"
           }
         }
       ],
       "network_config": {
         "base_url": "http://lgos-demo-api:8000",
-        "allow_private_network": true
+        "allow_private_network": true,
+        "keep_alive_timeout_in_seconds": 4
+      },
+      "passthrough": {
+        "allowed_routes": [
+          {"methods": ["GET"], "path": "/v1/models"}
+        ]
       },
       "custom_provider_config": {
         "base_provider_type": "openai",
@@ -153,7 +158,8 @@
           "responses": true,
           "responses_stream": true,
           "responses_retrieve": true,
-          "responses_cancel": true
+          "responses_cancel": true,
+          "passthrough": true
         }
       }
     },
@@ -169,14 +175,21 @@
       "network_config": {
         "base_url": "http://lgos-api-coding-agent:8000",
         "allow_private_network": true,
+        "keep_alive_timeout_in_seconds": 4,
         "default_request_timeout_in_seconds": 1800
+      },
+      "passthrough": {
+        "allowed_routes": [
+          {"methods": ["GET"], "path": "/v1/models"}
+        ]
       },
       "custom_provider_config": {
         "base_provider_type": "openai",
         "allowed_requests": {
           "list_models": false,
           "responses": true,
-          "responses_stream": true
+          "responses_stream": true,
+          "passthrough": true
         }
       }
     },
@@ -192,7 +205,8 @@
       ],
       "network_config": {
         "base_url": "http://lgos-files-api:8000",
-        "allow_private_network": true
+        "allow_private_network": true,
+        "keep_alive_timeout_in_seconds": 4
       },
       "custom_provider_config": {
         "base_provider_type": "openai",
@@ -225,28 +239,5 @@
     "config": {
       "path": "/tmp/config.db"
     }
-  },
-  "plugins": [
-    {
-      "enabled": true,
-      "name": "otel",
-      "config": {
-        "service_name": "lgos-bifrost",
-        "collector_url": "http://lgos-otel-collector:4318/v1/traces",
-        "trace_type": "genai_extension",
-        "protocol": "http",
-        "disable_content_logging": true,
-        "plugin_span_filter": {
-          "mode": "exclude",
-          "plugins": [
-            "compat",
-            "logging",
-            "model-catalog-resolver",
-            "otel",
-            "telemetry"
-          ]
-        }
-      }
-    }
-  ]
+  }
 }

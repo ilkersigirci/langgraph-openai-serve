@@ -100,9 +100,7 @@ unfixable = [
 # Runnable demo servers intentionally listen on every container interface.
 "**/src/**/app.py" = ["hardcoded-bind-all-interfaces"]
 "**/src/lgos_chainlit/main.py" = ["hardcoded-bind-all-interfaces"]
-# Operator-facing synchronization commands report their results on stdout.
-"**/sync_bifrost.py" = ["print"]
-"**/sync_litellm.py" = ["print"]
+# The operator-facing installation command reports its result on stdout.
 "**/lgos_openwebui/sync.py" = ["print"]
 "**/tests/**/*.py" = [
     # Fixtures and test doubles follow the interfaces they inject or replace.

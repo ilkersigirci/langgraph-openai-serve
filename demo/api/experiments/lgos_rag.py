@@ -37,8 +37,7 @@ FILES = "how-to-guides/file-inputs/"
 AUTH = "how-to-guides/authentication/"
 CLIENTS = "tutorials/openai-clients/"
 INTERRUPTS = (COMPATIBILITY, CLIENTS, REFERENCE)
-# The demo's LiteLLM page shows registering LGOS models behind that proxy.
-PROXIES = ("how-to-guides/openai-proxies/", "demo/litellm-sync/")
+PROXIES = "how-to-guides/openai-proxies/"
 
 
 # The reply's shape, checked by REPLY_CHECKS instead of the results.
@@ -97,7 +96,7 @@ CASES = (
     Case("How do I accept file uploads in my graph?", _one(FILES)),
     Case(
         "How do I put LGOS behind an OpenAI-compatible proxy like LiteLLM?",
-        _one(*PROXIES),
+        _one(PROXIES),
     ),
     Case(
         "How do I generate a new project with the starter template?",
@@ -240,12 +239,11 @@ CASES = (
     ),
     Case(
         "How do I put LGOS behind LiteLLM, and how does a client resume an interrupt?",
-        (set(PROXIES), set(INTERRUPTS)),
+        ({PROXIES}, set(INTERRUPTS)),
     ),
-    # Scoped search: the library scope skips the demo's LiteLLM page.
     Case(
         "How do I put LGOS behind LiteLLM?",
-        _one("how-to-guides/openai-proxies/"),
+        _one(PROXIES),
         scope="library",
     ),
     Case(

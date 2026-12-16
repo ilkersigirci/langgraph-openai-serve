@@ -78,15 +78,3 @@ services:
     healthcheck:
       <<: *lgos-demo-api-healthcheck
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health', timeout=2)"]
-
-  lgos-model-sync:
-    <<: *lgos-demo-api
-    profiles: [model-sync]
-    environment:
-      LITELLM_MASTER_KEY: $LITELLM_MASTER_KEY
-    healthcheck:
-      disable: true
-    entrypoint:
-      - lgos-demo-api-sync-litellm
-      - --gateway-url
-      - $LITELLM_SYNC_BASE_URL

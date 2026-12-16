@@ -1,60 +1,13 @@
 services:
-  # Rerun after graph changes or a Bifrost restart: Bifrost rebuilds the config
-  # store that holds the attributes at every start.
-  lgos-bifrost-sync:
-    image: ghcr.io/ilkersigirci/lgos-demo-api:$DEMO_IMAGE_TAG
-    pull_policy: always
-    profiles: [bifrost]
-    restart: "no"
-    user: "$PUID:$PGID"
-    read_only: true
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,nodev,size=64m,uid=$PUID,gid=$PGID,mode=1777
-    security_opt:
-      - no-new-privileges:true
-    cap_drop: [ALL]
-    pids_limit: 256
-    cpus: "1.0"
-    mem_limit: 512M
-    entrypoint:
-      - python
-      - -m
-      - lgos_demo_api.utils.sync_bifrost
-      - --directory
-      - /catalog/catalog
-      - --gateway-url
-      - $OPENAI_GATEWAY_BASE_URL
-    command:
-      - --source-url
-      - http://lgos-demo-api:8000/v1
-      - --source-url
-      - http://lgos-api-coding-agent:8000/v1
-    environment:
-      BIFROST_ADMIN_USERNAME: $BIFROST_ADMIN_USERNAME
-      BIFROST_ADMIN_PASSWORD: $BIFROST_ADMIN_PASSWORD
-    volumes:
-      - type: bind
-        source: ../volumes/bifrost
-        target: /catalog
-        bind:
-          create_host_path: false
-    depends_on:
-      lgos-bifrost:
-        condition: service_healthy
-      lgos-demo-api:
-        condition: service_healthy
-      lgos-api-coding-agent:
-        condition: service_healthy
-
   lgos-bifrost:
     container_name: lgos-bifrost
     profiles: [bifrost]
-    image: maximhq/bifrost:v2.5.1@sha256:5ec9873acaf1687556b6e4dd854b92b539d9debf87a5a683b66338648b84d3c8
+    image: maximhq/bifrost:v2.9.0@sha256:39bd5dd8eb9c827e23521d8814b7b620e68b6a85e5ba6c6f49f59180893870f5
     restart: "no"
     user: "$PUID:$PGID"
     read_only: true
-    # The SQLite config store and its WAL each reach about 31 MiB during a
-    # pricing sync, so /tmp needs headroom beyond twice that.
+    # Bifrost loads its price list into the SQLite config store at startup; the
+    # store and its WAL reach about 40 MiB each.
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=256m,uid=$PUID,gid=$PGID,mode=1777
       - /run:rw,noexec,nosuid,nodev,size=32m,uid=$PUID,gid=$PGID,mode=775
@@ -70,16 +23,6 @@ services:
       nofile:
         soft: 4096
         hard: 8192
-    # The gateway starts before the LGOS services and keeps retrying an
-    # unreachable MCP server. Bifrost exits when its price list cannot load, so
-    # it starts from an empty one until lgos-bifrost-sync writes the graph rows.
-    entrypoint:
-      - sh
-      - -c
-      - >-
-        mkdir -p /app/data/catalog &&
-        { [ -e /app/data/catalog/pricing.json ] || echo '{}' > /app/data/catalog/pricing.json; } &&
-        exec /app/docker-entrypoint.sh /app/main
     ports:
       - "$LGOS_GATEWAY_PORT:4000"
     volumes:
@@ -122,6 +65,14 @@ services:
               [ "$$attempt" -lt 30 ] || exit 1
               sleep 1
             done
+            # Only the telemetry overlay supplies this plugin definition.
+            if [ -f /app/otel.json ] && ! wget --quiet --tries=1 --timeout=2 \
+              --header "$$admin" --output-document=/dev/null http://localhost:4000/api/plugins/otel
+            then
+              wget --quiet --tries=1 --timeout=10 --header "$$admin" \
+                --header "Content-Type: application/json" --output-document=/dev/null \
+                --post-file /app/otel.json http://localhost:4000/api/plugins
+            fi
     healthcheck:
       test:
         - CMD-SHELL

@@ -35,15 +35,13 @@ unsupported, and `previous_response_id` is reserved for interrupt resumes. The
 client owns the ordinary conversation input ledger. A proxy must not silently
 turn `store: false` into a stored response.
 
-`GET /v1/models` is sufficient for ordinary graph selection. A client that uses
-LGOS descriptions, feature discovery, or runtime-settings forms also needs
-`GET /v1/models/{model}` and the namespaced `lgos` property, or a gateway
-catalog containing the equivalent metadata. The demo's LiteLLM integration
-reads that extension from native `/model/info` after [model sync](../demo/litellm-sync.md).
-Bifrost exposes it as a JSON string in `additional_attributes.lgos` on native
-`/v1/models` after [catalog sync](../demo/bifrost.md#declarative-model-metadata).
-Those extensions improve presentation but are not prerequisites for a standard
-Responses request.
+The model IDs of `GET /v1/models` are sufficient for ordinary graph selection. A
+client that uses LGOS descriptions, feature discovery, or runtime-settings forms
+also needs each model's namespaced `lgos` property. Gateways build that list
+themselves and drop the property unless you set up
+[LiteLLM](#add-lgos-to-litellm) or [Bifrost](#add-lgos-to-bifrost) as
+described below. It improves presentation but is not a prerequisite for a
+standard Responses request.
 
 ## Verify The Deployed Version
 
@@ -56,19 +54,18 @@ incompatible if it synthesizes a new stream or drops `phase` and call IDs.
 | Path | Current demo result | Intended use |
 | --- | --- | --- |
 | Direct LGOS | Full maintained contract | Protocol reference and diagnostics |
-| LiteLLM managed routing | Native streaming, commentary, Files, file input, continuation, and successful Responses spend logging pass; error metadata is rewritten | LiteLLM-selected UI inference and Files |
-| Bifrost native `/v1/models` | Complete LGOS metadata in `additional_attributes.lgos` after declarative sync | Bifrost-selected UI discovery and settings |
-| Bifrost normalized route | Native Responses fields, Files, file input, commentary `phase`, continuation, `store: false`, and upstream error `type` and `param` pass; model-detail extensions are unavailable | Bifrost-selected UI inference and Files |
+| LiteLLM managed routing | Native streaming, commentary, Files, file input, continuation, LGOS model metadata, successful Responses spend logging, and upstream error `type` and `param` pass; error `message` and `code` are rewritten | LiteLLM-selected UI inference, discovery, and Files |
+| Bifrost passthrough `GET /openai_passthrough/v1/models` | Complete LGOS model metadata of one API | Bifrost-selected UI discovery and settings |
+| Bifrost normalized route | Native Responses fields, Files, file input, commentary `phase`, continuation, `store: false`, and upstream error `type` and `param` pass; LGOS model metadata is unavailable | Bifrost-selected UI inference and Files |
 
 These results describe the bundled configuration. Exact image tags and digests
 are provided by `DEMO_LITELLM_IMAGE` in `demo/.env.example` for LiteLLM and
 `demo/docker/apps/bifrost.yml` for Bifrost.
 
 The [demo Docker guide](../demo/docker.md) documents the pinned LiteLLM image,
-native-stream configuration, and test command. The [Bifrost guide](../demo/bifrost.md)
-records its exact remaining strict expected failures. Do not hide an upstream
-failure with a Chat fallback, custom proxy plugin, or LGOS-specific response
-field.
+native-stream configuration, and test command, and the
+[Bifrost guide](../demo/bifrost.md) the bundled Bifrost configuration. Do not
+hide an upstream failure with a Chat fallback or LGOS-specific response field.
 
 ### Background Lifecycle Matrix
 
@@ -98,39 +95,195 @@ gateway configuration and send the unqualified graph name upstream. Clients
 connected directly to LGOS use the registered graph name unchanged.
 
 LiteLLM's documented
-[Responses endpoint](https://docs.litellm.ai/docs/response_api) uses concrete
-database-backed deployments with `model_info.supports_native_streaming: true`.
-The [LGOS-owned sync command](../demo/litellm-sync.md) registers graph routing
-and metadata through LiteLLM's native management API. Run sync after graph changes.
+[Responses endpoint](https://docs.litellm.ai/docs/response_api) streams
+natively only from deployments whose `model_info` sets
+`supports_native_streaming: true`, whether they come from `config.yaml` or the
+database. [Add LGOS](#add-lgos-to-litellm) that way.
 
-The demo defaults to the pinned public `homeserver-litellm` image, configured
+The demo's LiteLLM option uses the pinned public `homeserver-litellm` image, configured
 to honor the deployment capability and preserve text deltas and commentary
 through managed `/v1/responses`. `DEMO_LITELLM_IMAGE` can select an alternative
 compatible image; see [Docker Compose](../demo/docker.md#demo-services) for
 configuration and validation. The integration suite checks native text deltas
 and commentary through both demo graph providers.
 
-The maintained UIs use `OPENAI_GATEWAY_TYPE=litellm|bifrost`. With LiteLLM,
-their catalog readers use native `/model/info`, take descriptions and capabilities
-from `model_info.lgos`, and send `model_name` unchanged to managed `/v1/responses`.
-Files use managed `/v1` with the configured `litellm_proxy` provider. No per-provider
-catalog routes or implicit model prefixes are needed. This keeps LiteLLM's routing,
-accounting, policy, retry, and fallback features available for inference.
-The error-normalization limitation still applies when LiteLLM is selected.
+The maintained UIs use `OPENAI_GATEWAY_TYPE=litellm|bifrost`. With either
+gateway they list `GET /v1/models`, read the `lgos` metadata of the models under
+their prefix, and send the listed ID unchanged with Responses requests:
 
-The bundled Bifrost custom providers enable only normalized OpenAI routes.
-The native Responses route preserves `phase`,
-multiple commentary items, file input, function continuation, and upstream
-error `type` and `param`. It still omits LGOS extensions from normalized model
-detail. The UIs read native `/v1/models`, whose synchronized
-`additional_attributes.lgos` contains the full extension. Responses send the
-provider-qualified catalog ID to native `/openai/v1/responses`, and Files use
-normalized `/v1` with the dedicated `lgos-files` provider. No plugin or
-response adapter is required.
+| Gateway | LGOS metadata | Responses | Files |
+| --- | --- | --- | --- |
+| LiteLLM | `/v1/models` | Managed `/v1/responses` | `/v1/files` with `provider=litellm_proxy` |
+| Bifrost | [Passthrough](#add-lgos-to-bifrost) | Native `/openai/v1/responses` | `/v1/files` with `provider=lgos-files` |
+
+LiteLLM's routing, accounting, policy, retry, and fallback features stay
+available for inference. Bifrost's native Responses route preserves `phase`,
+multiple commentary items, file input, function continuation, and upstream error
+`type` and `param`.
 
 LiteLLM recovers managed deployment routing from its opaque Response ID.
 Bifrost routes model-less retrieve and cancel by the `provider` query
 parameter, which OpenAI SDKs send with `extra_query`.
+
+## Add LGOS To LiteLLM
+
+### With The `homeserver-litellm` Image
+
+One wildcard model covers every graph of an API, including those it adds later.
+The public
+[`homeserver-litellm` image](https://github.com/ilkersigirci/homeserver-docker/tree/main/Dockerfiles/LiteLLM#upstream-model-metadata)
+keeps each graph's LGOS metadata on `GET /v1/models`. Name the prefixes it
+applies to in LiteLLM's environment, such as
+`UPSTREAM_MODEL_METADATA_PREFIXES=reports`, then add the model:
+
+=== "Admin UI"
+
+    Use **Model Management → Add Model**:
+
+    | Field | Value |
+    | --- | --- |
+    | Provider | LiteLLM Gateway |
+    | LiteLLM Model Name(s) | **Custom Model Name (Enter below)**, then `litellm_proxy/*` |
+    | Public Model Name | `reports/*` |
+    | API Base | The API's `/v1` URL as LiteLLM reaches it |
+    | API Key | The API's key, or `DUMMY` for an API without one |
+    | Advanced Settings → Model Info | `{"supports_native_streaming": true}` |
+
+=== "config.yaml"
+
+    ```yaml
+    model_list:
+      - model_name: reports/*
+        litellm_params:
+          model: litellm_proxy/*
+          api_base: http://10.0.0.20:8000/v1
+          api_key: DUMMY
+        model_info:
+          supports_native_streaming: true
+    ```
+
+Clients call a graph as `reports/chat`. A new graph works at once, and LiteLLM
+lists it within about 17 minutes, or right after a LiteLLM restart. Changed
+metadata of a listed graph appears within 30 seconds. `litellm_proxy` is
+LiteLLM's name for the provider type, so keep it as is: the Public Model Name
+alone sets your prefix.
+
+One wildcard covers one API address. Give every further API its own prefix, such
+as `sales/*` or `reports/ankara/*`; the more specific name wins, and
+`UPSTREAM_MODEL_METADATA_PREFIXES=reports` covers everything under `reports/`. A
+key or team needs access to each prefix it should list.
+
+!!! warning "The same Public Model Name means replicas"
+
+    LiteLLM balances requests between two models with the same name. Use it only
+    for copies of one API that serve the same graphs and share PostgreSQL and the
+    background engine.
+
+If the API acts for the user in `safety_identifier`, enable the image's
+[`caller_identity.stamp` callback](https://github.com/ilkersigirci/homeserver-docker/tree/main/Dockerfiles/LiteLLM#caller-identity)
+and add `"caller_identity": true` to the Model Info. LiteLLM then sends the
+authenticated user's ID; without it, clients can name any user.
+
+### With The Official Image
+
+The official image needs one model per graph, with a copy of the graph's
+metadata. Print its Model Info from the API:
+
+```bash
+curl -fsS http://10.0.0.20:8000/v1/models/chat |
+  jq -ec 'select(.lgos) | {lgos, supports_native_streaming: true}'
+```
+
+=== "Admin UI"
+
+    Use **Model Management → Add Model**:
+
+    | Field | Value |
+    | --- | --- |
+    | Provider | OpenAI |
+    | LiteLLM Model Name(s) | **Custom Model Name (Enter below)**, then `openai/chat` |
+    | Public Model Name | `reports/chat` |
+    | API Base | The API's `/v1` URL as LiteLLM reaches it |
+    | OpenAI API Key | The API's key, or `DUMMY` for an API without one |
+    | Advanced Settings → Model Info | The printed JSON |
+
+=== "config.yaml"
+
+    Paste the printed JSON as `model_info`:
+
+    ```yaml
+    model_list:
+      - model_name: reports/chat
+        litellm_params:
+          model: openai/chat
+          api_base: http://10.0.0.20:8000/v1
+          api_key: DUMMY
+        model_info: {"lgos": {"description": "Chat"}, "supports_native_streaming": true}
+    ```
+
+Clients read the copy as `model_info.lgos` from LiteLLM's `GET /model/info`.
+Replace it after a release that changes the graph.
+
+!!! warning "The demo UIs need the `homeserver-litellm` image"
+
+    They read the metadata from `GET /v1/models`, where the official image drops
+    it. With that image, they list the graphs with **Limited functionality**.
+
+## Add LGOS To Bifrost
+
+Add each API as a custom provider in Bifrost's `config.json`. Its catalog lists
+the graphs by itself but drops their metadata, so also let clients read the
+API's own model list through Bifrost's passthrough, and nothing else:
+
+```json
+{
+  "providers": {
+    "reports": {
+      "keys": [{"name": "reports", "value": "DUMMY", "models": ["*"], "weight": 1.0}],
+      "network_config": {
+        "base_url": "http://10.0.0.20:8000",
+        "allow_private_network": true,
+        "keep_alive_timeout_in_seconds": 4
+      },
+      "passthrough": {
+        "allowed_routes": [{"methods": ["GET"], "path": "/v1/models"}]
+      },
+      "custom_provider_config": {
+        "base_provider_type": "openai",
+        "allowed_requests": {
+          "list_models": true,
+          "responses": true,
+          "responses_stream": true,
+          "responses_retrieve": true,
+          "responses_cancel": true,
+          "passthrough": true
+        }
+      }
+    }
+  }
+}
+```
+
+Keep `keep_alive_timeout_in_seconds` below Uvicorn's five seconds. Otherwise
+Bifrost reuses connections the API has closed, and requests fail with 502.
+
+A client names the provider in a header and gets the graphs without its prefix:
+
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="http://localhost:3000/openai_passthrough/v1",
+    api_key="sk-bf-...",
+    default_headers={"x-model-provider": "reports"},
+)
+metadata = {model.id: model.model_extra["lgos"] for model in client.models.list()}
+print(metadata["chat"]["description"])
+```
+
+The virtual key must allow the provider. See the demo's
+[Bifrost gateway](../demo/bifrost.md) for the complete configuration, including
+Files, MCP, and two APIs under one prefix.
 
 ## Direct Chat Compatibility
 

@@ -105,8 +105,8 @@ client integrations, gateway configuration, and a complete Compose stack.
 | Files API | Shared OpenAI file namespace, S3 persistence, and document text extraction | Independent uv project and `lgos-files-api` image |
 | Chainlit | Persistent Responses client, native MCP sessions, login, settings UI, file display, HITL UI, dictation, and read-aloud | Independent uv project and `lgos-chainlit` image |
 | Open WebUI | Responses manifold, runtime model info and settings forms, native MCP tools, and native voice | The pinned `homeserver-open-webui` image, with the Functions installed through its API |
-| Bifrost | Shared model catalog plus provider-selected native OpenAI routing | Compose configuration with the official image |
-| LiteLLM | Managed UI inference and native `/model/info` metadata | Pinned public `homeserver-litellm` image and Compose configuration |
+| Bifrost | Shared model catalog plus provider-selected native OpenAI routing | Compose configuration with the pinned official `maximhq/bifrost` image |
+| LiteLLM | Managed UI inference and graph metadata | Pinned public `homeserver-litellm` image and Compose configuration |
 | DBHub | Six fixed read-only reports over curated live-data PostgreSQL views | Pinned official image and demo-owned TOML configuration |
 | PostgreSQL | Thread-scoped graph data, pending interrupts, cross-worker interrupt coordination, and Chainlit persistence | Official image with a demo-owned bind directory |
 | S3-compatible storage | Files API objects and separate Chainlit element bodies | External endpoint with independently configured buckets |
@@ -115,17 +115,17 @@ Only the graph API project imports `langgraph-openai-serve`. The Files API
 implements its independent OpenAI Files contract without importing LGOS.
 Chainlit and Open WebUI exercise the graph API's OpenAI wire contract without
 importing the package. `OPENAI_GATEWAY_TYPE=litellm|bifrost` selects their
-shared edge. Responses and Files use its normal managed/native routes.
-LiteLLM metadata comes from `/model/info` after [model sync](litellm-sync.md);
-Bifrost uses native `/v1/models` after [catalog sync](bifrost.md#declarative-model-metadata).
+shared edge. Responses and Files use its normal managed/native routes, and each
+graph's metadata is read through
+[LiteLLM](../how-to-guides/openai-proxies.md#add-lgos-to-litellm) or
+[Bifrost](bifrost.md#model-metadata).
 
 !!! warning "Pinned managed-routing limitations"
 
     The bundled Bifrost native Responses route preserves `phase`, commentary,
-    file-input, continuation, `store: false`, and upstream error metadata;
-    normalized model detail remains a strict expected failure. The bundled
-    `homeserver-litellm` image preserves native streaming and commentary.
-    Standard error metadata remains rewritten. Direct LGOS remains the
+    file-input, continuation, `store: false`, and upstream error metadata. The
+    bundled `homeserver-litellm` image preserves native streaming and commentary
+    but rewrites the error `message` and `code`. Direct LGOS remains the
     protocol reference. The UIs use
     the selected gateway's normal inference route and accept that route's
     documented limitations; see [Docker Compose](docker.md) and [Bifrost

@@ -119,12 +119,14 @@ API and Chainlit images and runs a pinned, lightly patched Open WebUI image
 with the demo's Open WebUI Functions installed through its API. See the
 [demo Docker Compose guide](docs/demo/docker.md).
 
+To serve graphs behind a gateway, see
+[LiteLLM](docs/how-to-guides/openai-proxies.md#add-lgos-to-litellm) and
+[Bifrost](docs/how-to-guides/openai-proxies.md#add-lgos-to-bifrost).
+
 In the complete Compose demo, `OPENAI_GATEWAY_TYPE=litellm|bifrost` places
 either gateway in front of both maintained UI clients. Chainlit
-and Open WebUI use normal managed/native Responses and Files routes. Metadata
-comes from LiteLLM's native `/model/info` after [model sync](docs/demo/litellm-sync.md),
-or Bifrost's native `/v1/models` after [catalog sync](docs/demo/bifrost.md#declarative-model-metadata).
-Neither UI connects directly to LGOS. The
+and Open WebUI use normal managed/native Responses and Files routes and read each
+graph's metadata through the gateway. Neither UI connects directly to LGOS. The
 PostgreSQL-persistent Chainlit client uses a shared mock login by default, with
 OIDC login available as an opt-in mode. See the
 [Chainlit demo](docs/demo/chainlit.md).

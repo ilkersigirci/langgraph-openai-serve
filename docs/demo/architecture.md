@@ -56,14 +56,13 @@ optional background worker and Hatchet are shown in
 | --- | --- | --- | --- |
 | Chainlit | `lgos-chainlit` | Chat UI built on `chainlit-utils`. | [Chainlit Client](chainlit.md) |
 | Open WebUI | `lgos-openwebui` | Chat UI whose Generic Function, installed through the Functions API, sends each graph chat to the gateway and lists each graph with its description and settings form. Its own OpenAI connection lists the gateway's other models. | [Open WebUI Functions](open-webui.md) |
-| AI gateway | `lgos-litellm` or `lgos-bifrost` | Authenticates callers, routes graph models to their API, serves the catalog with LGOS metadata, routes Files and MCP, and forwards model and speech calls upstream. | [Bifrost Gateway](bifrost.md), [LiteLLM Model Sync](litellm-sync.md) |
+| AI gateway | `lgos-litellm` or `lgos-bifrost` | Authenticates callers, routes graph models to their API, serves the model list and LGOS metadata, routes Files and MCP, and forwards model and speech calls upstream. | [Bifrost Gateway](bifrost.md), [LiteLLM](../how-to-guides/openai-proxies.md#add-lgos-to-litellm) |
 | Demo API | `lgos-demo-api` | One image running `lgos serve` with the demo graph registry. It runs alongside the independent coding-agent API behind one gateway. | [Run the Demo API](api.md), [Example Graphs](graphs/index.md) |
 | Coding-agent API | `lgos-api-coding-agent` | An LGOS app that serves Codex as one graph and edits a shared workspace directory. | [Coding Agent](graphs/coding-agent.md) |
 | Background worker | `lgos-background-worker` | `lgos worker` with the demo registry. Runs background Responses delivered by Hatchet. Enabled by the `background` profile. | [Background Mock](graphs/background-mock.md) |
 | Files API | `lgos-files-api` | OpenAI Files API over S3 that extracts document text, giving every graph API one file namespace. | [Run the Files API](files-api.md) |
 | DBHub | `lgos-postgres-mcp` | Read-only MCP server with six fixed reports. `lgos-mcp-db-setup` creates its database role and views. | [PostgreSQL Through Native MCP](graphs/mcp-postgres.md) |
 | PostgreSQL | `lgos-db` | Shared database for the LGOS apps, Chainlit, LiteLLM, and the MCP reporting views. | [State Ownership](#state-ownership) |
-| Catalog sync | `lgos-model-sync`, `lgos-bifrost-sync` | Publish each graph's description, features, and settings into the running gateway's catalog. | [Model Catalog](#model-catalog) |
 
 The optional [OpenTelemetry overlay](opentelemetry.md) adds a collector for
 traces, metrics, and logs without changing these paths.
@@ -115,12 +114,12 @@ Feature flows build on this path and live with their graphs:
 
 ## Model Catalog
 
-The UIs learn about graphs from the gateway catalog, not from the APIs. At
-startup, the catalog sync copies each LGOS API's `/v1/models` metadata into the
-gateway's native catalog, and the UIs use it to show settings forms, enable
-attachments, and connect MCP tools. See [LiteLLM Model Sync](litellm-sync.md) and
-[Bifrost metadata](bifrost.md#declarative-model-metadata); each gateway's
-routes are listed in [Docker Compose](docker.md#demo-services).
+The UIs learn about graphs from the gateway, not from the APIs. They list its
+models with each graph's metadata to show settings forms, enable attachments, and
+connect MCP tools. A new or changed graph needs no gateway change. See
+[LiteLLM](../how-to-guides/openai-proxies.md#add-lgos-to-litellm) and
+[Bifrost](bifrost.md#model-metadata); each gateway's routes are listed in
+[Docker Compose](docker.md#demo-services).
 
 ## State Ownership
 
@@ -134,8 +133,8 @@ routes are listed in [Docker Compose](docker.md#demo-services).
 | Files API | Files used for inference and their extracted content | S3, Files bucket |
 | Hatchet | Background runs and their Responses | Hatchet |
 | Coding-agent API | Workspace files and Codex threads | Bind-mounted directories |
-| LiteLLM | Synced graph models and Admin UI data | PostgreSQL, `litellm` schema |
-| Bifrost | Configuration and catalog | Ephemeral SQLite, rebuilt at every start |
+| LiteLLM | Keys, spend, and models added in the Admin UI | PostgreSQL, `litellm` schema |
+| Bifrost | Configuration | Ephemeral SQLite, rebuilt at every start |
 
 Recovery behavior lives in
 [Persistent Plot Agent](graphs/persistent-plot-agent.md) and

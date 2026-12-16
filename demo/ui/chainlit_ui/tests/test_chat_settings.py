@@ -21,7 +21,7 @@ from lgos_chainlit.display_files import DISPLAY_FILE_TOOL
 from lgos_chainlit.mcp import MCP_GATEWAY_NAME, mcp_tools
 from tests.support import (
     message,
-    model_info,
+    model_list,
     reply,
     response,
     select_profile,
@@ -67,7 +67,7 @@ async def test_chat_profiles_use_list_metadata_for_descriptions_and_uploads(
     fake_gateway,
 ) -> None:
     fake_gateway.replies.append(
-        model_info(
+        model_list(
             {
                 "lgos/file-input": {
                     "description": "Files",
@@ -196,7 +196,7 @@ async def test_selected_settings_reach_the_responses_request(
     "model_reply",
     [
         httpx2.Response(503, json={"error": "unavailable"}),
-        model_info({"lgos/simple-graph": {"features": []}}),
+        model_list({"lgos/simple-graph": {"features": []}}),
     ],
     ids=["retrieval-failed", "invalid-metadata"],
 )

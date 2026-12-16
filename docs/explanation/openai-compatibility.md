@@ -112,16 +112,12 @@ model listing, model retrieval, Responses, and Chat Completions. A federating
 gateway may expose a normalized catalog for provider and model
 routing, but that catalog is not necessarily a source of LGOS descriptions or
 capabilities. Standard Responses requests do not depend on the extension. A UI
-that offers graph-specific settings or capability controls must obtain the
-selected graph's full metadata through a route that preserves it. The demo's
-LiteLLM clients read native `/model/info`, using `model_name` for routing and
-`model_info.lgos` for the extension. An [LGOS-owned sync](../demo/litellm-sync.md)
-copies the detail into that native field; the UIs never contact LGOS directly.
-Bifrost clients decode the equivalent JSON string from
-`additional_attributes.lgos` on native `/v1/models`. Its
-[catalog sync](../demo/bifrost.md#declarative-model-metadata) writes base pricing
-rows and publishes complete LGOS details through Bifrost's native management
-API. The `/openai/v1/models` conversion still drops those attributes.
+that offers graph-specific settings or capability controls must read the
+metadata through a route that preserves it. The demo's clients read it from
+`GET /v1/models` on
+[LiteLLM](../how-to-guides/openai-proxies.md#add-lgos-to-litellm), and from each
+API's own list through the passthrough of
+[Bifrost](../how-to-guides/openai-proxies.md#add-lgos-to-bifrost).
 Concrete gateway configurations and native Responses requirements are documented under
 [OpenAI-Compatible Proxies](../how-to-guides/openai-proxies.md).
 

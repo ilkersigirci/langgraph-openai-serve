@@ -1,9 +1,24 @@
-# Register database-backed LGOS models with the demo's sync-litellm command.
-# The graph, embedding, and speech models below forward to the configured
-# upstream, the OpenAI API by default, under the IDs Bifrost uses. Each sets
-# api_base and api_key because this container's OPENAI_* defaults target the
-# Files API.
 model_list:
+  # Every graph of the demo API: with the litellm_proxy provider, LiteLLM asks the
+  # API for its models. UPSTREAM_MODEL_METADATA_PREFIXES adds their metadata.
+  - model_name: lgos/*
+    litellm_params:
+      model: litellm_proxy/*
+      api_base: http://lgos-demo-api:8000/v1
+      api_key: DUMMY
+    model_info:
+      supports_native_streaming: true
+  # A separate API behind the same namespace: the more specific name wins.
+  - model_name: lgos/coding-agent
+    litellm_params:
+      model: litellm_proxy/coding-agent
+      api_base: http://lgos-api-coding-agent:8000/v1
+      api_key: DUMMY
+    model_info:
+      supports_native_streaming: true
+  # These forward to the configured upstream, the OpenAI API by default, under
+  # the IDs Bifrost uses. Each sets api_base and api_key because this container's
+  # OPENAI_* defaults target the Files API.
   - model_name: openai/gpt-6-luna
     litellm_params: &openai_upstream
       model: openai/gpt-6-luna
@@ -67,10 +82,10 @@ general_settings:
     enforce_rbac: true
     # Disable LiteLLM's built-in `litellm_proxy_admin` token scope.
     admin_allowed_routes: []
-  # Tokens reach inference, model metadata, and MCP tools, whatever the user's role.
+  # Tokens reach models and MCP tools, whatever the user's role.
   role_permissions:
     - role: internal_user
-      routes: [openai_routes, model_info_routes, mcp_inference_routes, "/v1/models/*", "/models/*"]
+      routes: [openai_routes, mcp_inference_routes]
   # SSO users other than proxy admins call the API but cannot open the Admin UI.
   ui_access_mode: admin_only
 

@@ -53,9 +53,9 @@ flowchart LR
 5. Completion, failure, timeout, or disconnection closes the request's runtime
    before releasing the workspace lock. Edits remain available for the next request.
 
-The demo reuses its existing LiteLLM model sync and Bifrost provider/catalog
-configuration. There is one coding-agent service and no additional proxy or gateway
-credential provisioning job; its model calls use `DEMO_GRAPH_GATEWAY_API_KEY`.
+Both bundled gateways route `lgos/coding-agent` here. The agent's own model
+calls use `DEMO_GRAPH_GATEWAY_API_KEY`. Keep it off shared gateways: it runs
+shell commands for its callers.
 
 ## Streaming and State
 

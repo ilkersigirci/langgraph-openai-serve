@@ -55,9 +55,9 @@ its API key with `bearer`, or each user's token with `system_oauth`. It reads
 that connection on every request, so its valves hold no credential; without the
 connection, it lists no graphs.
 
-The gateway must already publish the graphs as `acme/<graph>`, for example
-through the [LiteLLM sync](https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/docs/demo/litellm-sync.md)
-with `--prefix acme`. The Pipe lists them as `generic.acme/<graph>`, with the
+The gateway must already serve the graphs as `acme/<graph>` with their LGOS
+metadata. See [Add LGOS To LiteLLM](https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/docs/how-to-guides/openai-proxies.md#add-lgos-to-litellm).
+The Pipe lists them as `generic.acme/<graph>`, with the
 descriptions, settings, and tools it reads from the gateway on every model-list
 load; chats refer to that ID, so keep the prefix and `--function-id` stable.
 

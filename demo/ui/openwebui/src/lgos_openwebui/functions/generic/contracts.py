@@ -38,7 +38,6 @@ LGOS_EXTENSION_KEY = "lgos"
 OPENAI_METADATA_VALUE_MAX_LENGTH = 512
 CONVERSATION_METADATA_KEY = "conversation_id"
 SETTINGS_METADATA_KEY = "lgos_settings"
-LGOS_MODEL_OWNER = "langgraph-openai-serve"
 # OpenAI's built-in tool; every other advertised server tool is a custom tool.
 WEB_SEARCH_TOOL_NAME = "web_search"
 BACKGROUND_SETTING_NAME = "lgos_background"

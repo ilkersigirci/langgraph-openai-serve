@@ -1,10 +1,12 @@
 """OpenAI clients for the configured gateway."""
 
-from openai import AsyncOpenAI, DefaultAsyncHttpx2Client, OpenAIError
+import asyncio
+
+from openai import APIError, AsyncOpenAI, DefaultAsyncHttpx2Client, OpenAIError
 from openai.types import Model
 
 from lgos_chainlit.auth import gateway_credential
-from lgos_chainlit.gateway import bifrost_models, gateway_config, litellm_models
+from lgos_chainlit.gateway import gateway_config
 from lgos_chainlit.settings import settings
 
 gateway = gateway_config(
@@ -27,7 +29,7 @@ responses_client = v1_client.with_options(base_url=gateway.responses_base_url)
 
 
 async def retrieve_model(model_id: str) -> Model:
-    """Find one LGOS model in the gateway catalog."""
+    """Read one of the gateway's LGOS models with its metadata."""
     for model in await list_models():
         if model.id == model_id:
             return model
@@ -36,10 +38,40 @@ async def retrieve_model(model_id: str) -> Model:
 
 
 async def list_models() -> list[Model]:
-    """List the gateway's LGOS models from its native metadata catalog."""
-    if gateway.type == "litellm":
-        payload = await v1_client.get(f"{gateway.root_url}/model/info", cast_to=object)
-        return litellm_models(payload)
-
+    """Read every LGOS model of the gateway with its metadata."""
     catalog = await v1_client.models.list()
-    return bifrost_models(catalog.data)
+    models = [model for model in catalog.data if model.id.startswith("lgos/")]
+    return models if gateway.type == "litellm" else await _with_metadata(models)
+
+
+async def _with_metadata(models: list[Model]) -> list[Model]:
+    """Add the LGOS metadata, which Bifrost drops, from each API's own list."""
+    # An alias names the provider and graph it stands for.
+    targets = {
+        model.id: (model.model_extra or {}).get("alias", model.id) for model in models
+    }
+    providers = {target.partition("/")[0] for target in targets.values()}
+    details: dict[str, Model] = {}
+    for api_models in await asyncio.gather(*map(_api_models, providers)):
+        details |= api_models
+    return [
+        details[targets[model.id]].model_copy(update={"id": model.id})
+        if targets[model.id] in details
+        else model
+        for model in models
+    ]
+
+
+async def _api_models(provider: str) -> dict[str, Model]:
+    """Read one API's own model list, relayed by Bifrost's passthrough."""
+    passthrough = v1_client.with_options(
+        base_url=f"{gateway.root_url}/openai_passthrough/v1"
+    )
+    try:
+        listed = await passthrough.models.list(
+            extra_headers={"x-model-provider": provider}
+        )
+    except APIError:
+        # Without metadata the models stay listed, with limited functionality.
+        return {}
+    return {f"{provider}/{model.id}": model for model in listed.data}

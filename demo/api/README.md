@@ -49,26 +49,8 @@ execution.
 The API and background worker apply pending LangGraph checkpoint and Store
 migrations when they start.
 
-## LiteLLM Model Sync
+## Gateways
 
-`lgos-demo-api-sync-litellm` registers LGOS model metadata through LiteLLM's
-native management API. Repeat `--source-url` for every API in the shared
-`lgos/` namespace in one invocation of `just demo/sync-litellm`;
-see the [model sync guide](https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/docs/demo/litellm-sync.md)
-for usage. The full-stack
-`just demo/compose [--dev] [--otel]` variants run the shared
-`lgos-model-sync` job for the demo API and coding-agent API after the gateway is
-ready. Other deployment systems should run it after all source APIs are healthy.
-Provide `LITELLM_MASTER_KEY` only to this operator command, not to UI clients.
-The command and its tests belong to this project; LiteLLM does not load them.
-
-## Bifrost Model Sync
-
-`python -m lgos_demo_api.utils.sync_bifrost` writes the graph rows of Bifrost's
-pricing datasheet, then publishes descriptions and complete LGOS metadata into
-the running gateway's native catalog, signed in with `BIFROST_ADMIN_USERNAME`
-and `BIFROST_ADMIN_PASSWORD`. Compose runs it from this API image once the graph
-APIs are healthy. No dashboard setup is needed.
-Run `just demo/sync-bifrost [--dev]` after graph metadata changes; see
-[Bifrost catalog sync](../../docs/demo/bifrost.md#declarative-model-metadata)
-for pricing and restart behavior.
+The demo's LiteLLM and Bifrost configurations already route to this API. To add
+it to another gateway, see the
+[proxy guide](https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/docs/how-to-guides/openai-proxies.md).
