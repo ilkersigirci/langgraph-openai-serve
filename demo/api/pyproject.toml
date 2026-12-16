@@ -57,6 +57,8 @@ env = [
     "ENVIRONMENT=test",
     "LANGGRAPH_STRICT_MSGPACK=False",
     "LGOS_ENABLE_LANGFUSE=False",
+    # Empty serves every graph, so a developer's demo/.env never narrows them.
+    "LGOS_ENABLED_GRAPHS=",
 ]
 testpaths = ["tests"]
 # Experiment scripts import their `_shared` sibling module.

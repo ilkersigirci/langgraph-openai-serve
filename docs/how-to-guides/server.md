@@ -70,6 +70,11 @@ enables. `--env-file` loads `LGOS_*` settings and `WEB_CONCURRENCY`, but as with
 `UVICORN_*` variables, name the registry on the command line or in the process
 environment.
 
+For a packaged application, set `LGOS_APP_PACKAGE` to the installed project's
+`[project].name` from `pyproject.toml`, for example `my-app`. At startup LGOS
+reports that package's version on `GET /v1/version`. Keep the package version
+aligned with the release image tag.
+
 Each Uvicorn worker is a separate process, like a replica. Workers need a shared
 `LGOS_POSTGRES_URI` for interrupts and `LGOS_BACKGROUND=hatchet` for background
 Responses, and each opens its own `LGOS_POSTGRES_POOL_SIZE` connections.
@@ -141,7 +146,9 @@ unquoted double quotes.
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `LGOS_REGISTRY` | unset | Registry factory used when the command names none |
+| `LGOS_APP_PACKAGE` | `langgraph-openai-serve` | Installed distribution that supplies the application version |
 | `LGOS_CORS_ORIGINS` | `[]` | JSON list of allowed browser origins |
+| `LGOS_ENABLED_GRAPHS` | every graph | JSON list of the graphs the API and worker serve, for example `'["chat"]'`. An empty list or an unknown ID stops startup. |
 | `LGOS_POSTGRES_URI` | unset | PostgreSQL for checkpoints, store, and run leases |
 | `LGOS_POSTGRES_POOL_SIZE` | `5` | Connections per process; one serves checkpoints and each running interrupt holds one of the rest |
 | `LGOS_INTERRUPT_TTL_MINUTES` | `43200` | Age at which paused runs are deleted |

@@ -176,9 +176,10 @@ gateway intentionally accepts cleartext OTLP/HTTP.
 
 The demo API and its worker run `lgos serve` and `lgos worker`. Their server
 settings, including `LGOS_POSTGRES_URI`, `LGOS_INTERRUPT_TTL_MINUTES`,
-`LGOS_BACKGROUND`, `LGOS_HATCHET_WORKER_SLOTS`, and `LGOS_CORS_ORIGINS`, are
-described in [Run The LGOS Server](../how-to-guides/server.md#settings). The
-graphs share `OPENAI_GATEWAY_BASE_URL` with the UIs and call it with
+`LGOS_BACKGROUND`, `LGOS_HATCHET_WORKER_SLOTS`, `LGOS_CORS_ORIGINS`, and
+`LGOS_ENABLED_GRAPHS`, are described in
+[Run The LGOS Server](../how-to-guides/server.md#settings).
+The graphs share `OPENAI_GATEWAY_BASE_URL` with the UIs and call it with
 `DEMO_GRAPH_GATEWAY_API_KEY`, which defaults to the UIs' key. Model calls use
 `/v1`. The local API, worker, and notebook recipes set the gateway root to
 `DEMO_GATEWAY_HOST_URL` and the key to `DEMO_GRAPH_GATEWAY_API_KEY`.

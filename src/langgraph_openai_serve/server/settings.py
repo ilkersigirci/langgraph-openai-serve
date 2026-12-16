@@ -17,7 +17,11 @@ class ServerSettings(BaseSettings):
         frozen=True,
     )
 
+    # Installed distribution whose version /v1/version reports.
+    APP_PACKAGE: str = "langgraph-openai-serve"
     CORS_ORIGINS: list[str] = []
+    # IDs of the registry's graphs to serve; unset serves every graph.
+    ENABLED_GRAPHS: list[str] | None = None
     # Without a database, checkpoints and run leases live in this process only.
     POSTGRES_URI: SecretStr | None = None
     # One connection serves checkpoints; each running interrupt holds another.

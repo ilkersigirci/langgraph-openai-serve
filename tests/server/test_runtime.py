@@ -57,6 +57,16 @@ async def test_postgres_resources_do_not_open_when_migration_fails(
             pytest.fail("The server must not serve work after failed migrations")
 
 
+def test_enabled_graphs_are_a_json_list_and_blank_enables_all(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LGOS_ENABLED_GRAPHS", "")
+    assert ServerSettings().ENABLED_GRAPHS is None
+
+    monkeypatch.setenv("LGOS_ENABLED_GRAPHS", '["chat"]')
+    assert ServerSettings().ENABLED_GRAPHS == ["chat"]
+
+
 def test_empty_postgres_uri_keeps_persistence_in_process(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

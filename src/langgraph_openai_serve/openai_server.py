@@ -36,8 +36,8 @@ class LanggraphOpenaiServe:
 
         Args:
             registry: The graphs to serve and their interrupt run coordinator.
-            app: The host FastAPI application to mount the OpenAI API on. If None,
-                a new FastAPI app will be created.
+            app: The host FastAPI application, whose version ``/v1/version``
+                reports. The default app uses the installed LGOS version.
             checkpoint_scope: Optional server-trusted resolver used to isolate
                 interrupt checkpoints by deployment or authenticated principal.
             background: Optional background backend.
@@ -87,7 +87,7 @@ class LanggraphOpenaiServe:
         openai_app = FastAPI(
             title="LangGraph OpenAI Compatible API",
             description="An OpenAI-compatible API for LangGraph",
-            version=VERSION,
+            version=self.app.version,
             # FastAPI's native telemetry belongs to the host app, so the host's
             # settings, including turning it off, also cover the mounted routes.
             telemetry={"tracing": False, "metrics": False, "logs": False},

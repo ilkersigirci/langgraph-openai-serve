@@ -15,7 +15,12 @@ deployment's ASGI server or ingress proxy.
 | `POST` | `/v1/responses/{response_id}/cancel` | Cancel an active background Response; a finished one returns `400`. |
 | `POST` | `/v1/chat/completions` | Run a graph through OpenAI chat completions. |
 | `GET` | `/v1/health` | Health check. |
-| `GET` | `/v1/version` | The installed LGOS version, as `{"version": "..."}`. |
+| `GET` | `/v1/version` | The serving application's version as `{"version": "..."}`. |
+
+By default `lgos serve` reports the installed LGOS version. Set
+[`LGOS_APP_PACKAGE`](how-to-guides/server.md#http-server) to report your
+application's package version. When mounting LGOS on an existing FastAPI app,
+set the host's `FastAPI(version=...)` before binding the routes.
 
 FastAPI docs for the mounted OpenAI app are disabled by default. Set
 `LGOS_OPENAI_API_DOCS_ENABLED=True` to expose `{prefix}/docs`, `{prefix}/redoc`,

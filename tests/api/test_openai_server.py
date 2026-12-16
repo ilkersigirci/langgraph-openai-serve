@@ -33,6 +33,15 @@ async def _get(app: FastAPI, path: str) -> Response:
         return await client.get(path)
 
 
+async def test_mounted_api_reports_its_host_release(
+    graph_registry: GraphRegistry,
+) -> None:
+    app = FastAPI(version="2.7.1")
+    LanggraphOpenaiServe(registry=graph_registry, app=app).bind_openai_api()
+
+    assert (await _get(app, "/v1/version")).json() == {"version": "2.7.1"}
+
+
 async def test_bind_openai_api_uses_settings_prefix_by_default(
     graph_registry: GraphRegistry,
     monkeypatch: pytest.MonkeyPatch,

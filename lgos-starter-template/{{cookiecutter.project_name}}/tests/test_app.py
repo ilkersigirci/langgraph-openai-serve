@@ -1,3 +1,5 @@
+from importlib.metadata import version
+
 import pytest
 from openai import AsyncOpenAI, BadRequestError
 
@@ -9,6 +11,11 @@ async def test_registry_serves_each_graph_as_a_model(
 ) -> None:
     models = await openai_client.models.list()
     assert {model.id for model in models.data} == {"simple-graph", "approval"}
+
+
+async def test_version_reports_this_package(openai_client: AsyncOpenAI) -> None:
+    release = await openai_client.get("/version", cast_to=object)
+    assert release == {"version": version("{{ cookiecutter.project_name }}")}
 
 
 async def test_simple_graph_rejects_invalid_runtime_settings(

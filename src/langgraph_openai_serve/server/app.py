@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncGenerator
 from contextlib import AsyncExitStack, asynccontextmanager
+from importlib.metadata import version
 
 import anyio
 from fastapi import FastAPI
@@ -33,7 +34,9 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         async with AsyncExitStack() as stack:
             resources = await stack.enter_async_context(open_resources(settings))
-            graphs = await stack.enter_async_context(open_registry(registry, resources))
+            graphs = await stack.enter_async_context(
+                open_registry(registry, resources, settings.ENABLED_GRAPHS)
+            )
             background: BackgroundBackend | None = None
             if settings.BACKGROUND == "memory":
                 memory = InMemoryBackgroundBackend(graphs)
@@ -63,6 +66,7 @@ def create_app(
 
     app = FastAPI(
         title="LangGraph OpenAI Compatible API",
+        version=version(settings.APP_PACKAGE),
         lifespan=lifespan,
         openapi_url=None,
         # FastAPI records requests through the global providers; export belongs

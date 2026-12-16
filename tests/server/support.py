@@ -50,7 +50,14 @@ def create_failing_registry(_resources: ServerResources) -> GraphRegistry:
 def server_settings(**overrides: object) -> ServerSettings:
     # Explicit values win over any LGOS_* variables in the test environment.
     return ServerSettings(
-        **{"POSTGRES_URI": None, "BACKGROUND": "none", "CORS_ORIGINS": [], **overrides}
+        **{
+            "APP_PACKAGE": "langgraph-openai-serve",
+            "POSTGRES_URI": None,
+            "BACKGROUND": "none",
+            "CORS_ORIGINS": [],
+            "ENABLED_GRAPHS": None,
+            **overrides,
+        }
     )
 
 
