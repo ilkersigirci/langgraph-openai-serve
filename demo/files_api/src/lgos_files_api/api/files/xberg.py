@@ -58,7 +58,7 @@ async def extract(
     )
     try:
         result = await xberg.extract(
-            xberg.ExtractInput(kind="bytes", bytes=document, filename=filename),  # ty: ignore[invalid-argument-type] - xberg annotates the field with its own name, which ty reads as None.
+            xberg.ExtractInput(kind="bytes", bytes=document, filename=filename),
             config,
         )
     # Whatever xberg raises means it can't read this document: xberg raises

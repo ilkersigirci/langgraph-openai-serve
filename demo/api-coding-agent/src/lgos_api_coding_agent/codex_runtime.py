@@ -29,7 +29,7 @@ async def _start(codex: AsyncCodex) -> Exception | asyncio.CancelledError | None
     # exception as unhandled after its waiter was cancelled, even if retrieved.
     try:
         await codex.__aenter__()  # ruff: ignore[unnecessary-dunder-call] - Own SDK startup separately so cancellation cannot orphan its process.
-    except (Exception, asyncio.CancelledError) as exc:  # ruff: ignore[blind-except] - Return startup errors for the runtime owner to re-raise after cleanup.
+    except (Exception, asyncio.CancelledError) as exc:  # ruff: ignore[catch-exception-or-base-exception] - Return startup errors for the runtime owner to re-raise after cleanup.
         return exc
     return None
 

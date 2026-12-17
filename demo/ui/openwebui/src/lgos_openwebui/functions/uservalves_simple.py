@@ -23,7 +23,7 @@ class Filter:
             description="Adapt explanations for the selected audience.",
         )
 
-    async def inlet(  # ruff: ignore[no-self-use] - Open WebUI calls inlet on the Filter instance.
+    async def inlet(  # ruff: ignore[unused-self] - Open WebUI calls inlet on the Filter instance.
         self,
         body: dict[str, Any],
         __user__: dict[str, Any],

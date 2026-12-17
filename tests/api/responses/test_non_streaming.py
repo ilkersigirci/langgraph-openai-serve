@@ -600,7 +600,11 @@ async def test_provider_usage_maps_to_responses_details(
         "input_tokens": 10,
         "output_tokens": 6,
         "total_tokens": 16,
-        "input_tokens_details": {"cached_tokens": 4, "cache_write_tokens": 2},
+        "input_tokens_details": {
+            "cached_tokens": 4,
+            "cache_write_tokens": 2,
+            "cache_write_tokens_details": None,
+        },
         "output_tokens_details": {"reasoning_tokens": 2},
     }
 

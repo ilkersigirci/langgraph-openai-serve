@@ -44,7 +44,7 @@ print(completion.choices[0].message.content)
 
     # Without examples, Scalar fills every field with an empty value, which the
     # API rejects.
-    app.openapi = openapi  # ty: ignore[invalid-assignment] - FastAPI's documented way to extend the schema.
+    app.openapi = openapi
     add_scalar_reference(
         app,
         route="/docs",

@@ -67,9 +67,8 @@ a direct user request to update the file is approval.
 
 - Read [Demo design choices](../docs/demo/design-choices.md) before changing the
   interrupt lifecycle, review element, or sibling HITL helper.
-- Keep the Chainlit demo constrained to the compatible released `chainlit-utils`
-  series from PyPI, with the exact release recorded in `uv.lock`; do not commit a
-  local path source.
+- Keep the Chainlit demo on a `chainlit-utils` release from PyPI, with the exact
+  release recorded in `uv.lock`; do not commit a local path source.
 - Agents may change the sibling `../chainlit-utils` repository when reusable
   Chainlit behavior needs development. Test those unpublished changes in the
   demo with `uv run --with-editable "../../../../chainlit-utils[audio,sso]" <command>` from

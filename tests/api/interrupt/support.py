@@ -13,6 +13,8 @@ CONCURRENT_MODEL = "concurrent-resume"
 INVALID_PAYLOAD_MODEL = "invalid-interrupt-payload"
 NESTED_MODEL = "nested-parallel-interrupts"
 NESTED_MULTI_TURN_MODEL = "nested-multi-turn-interrupts"
+ONE_NODE_MULTI_TURN_MODEL = "one-node-multi-turn-interrupt"
+NESTED_ONE_NODE_MULTI_TURN_MODEL = "nested-one-node-multi-turn-interrupt"
 CHECKPOINT_SCOPE_HEADER = "x-test-checkpoint-scope"
 
 

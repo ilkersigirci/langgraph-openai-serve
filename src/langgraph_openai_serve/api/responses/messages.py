@@ -210,7 +210,7 @@ def _input_content(
 ) -> str | list[str | dict[Any, Any]]:
     if isinstance(content, str):
         return content
-    return cast("list[str | dict[Any, Any]]", [_input_part(part) for part in content])
+    return [_input_part(part) for part in content]
 
 
 def _input_part(
@@ -241,15 +241,12 @@ def _input_part(
 def _output_content(
     item: ResponseOutputMessageInput,
 ) -> list[str | dict[Any, Any]]:
-    return cast(
-        "list[str | dict[Any, Any]]",
-        [
-            {
-                **part.model_dump(mode="json", exclude_none=True),
-                "type": "text" if part.type == "output_text" else part.type,
-                "id": item.id,
-                "phase": item.phase,
-            }
-            for part in item.content
-        ],
-    )
+    return [
+        {
+            **part.model_dump(mode="json", exclude_none=True),
+            "type": "text" if part.type == "output_text" else part.type,
+            "id": item.id,
+            "phase": item.phase,
+        }
+        for part in item.content
+    ]

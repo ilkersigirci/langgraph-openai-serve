@@ -65,7 +65,7 @@ class RequestContextFilter(logging.Filter):
     also enriches records from graph nodes, dependencies, and its own code.
     """
 
-    def filter(self, record: logging.LogRecord) -> bool:  # ruff: ignore[no-self-use] - Overrides logging.Filter.filter.
+    def filter(self, record: logging.LogRecord) -> bool:  # ruff: ignore[unused-self] - Overrides logging.Filter.filter.
         """Enrich a record while preserving fields supplied by the caller."""
         for name, value in (_log_context.get() or {}).items():
             if name not in record.__dict__:

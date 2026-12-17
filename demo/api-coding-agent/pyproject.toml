@@ -12,8 +12,8 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["ruff>=0.16.10", "ty>=0.0.84"]
-test = ["anyio>=4.14,<5", "httpx2>=2.13,<3", "pytest>=8.3.3", "pytest-env>=1.6.0"]
+dev = ["ruff>=0.17.7", "ty>=1.5.0"]
+test = ["anyio>=4.14", "httpx2>=2.13", "pytest>=8.3.3", "pytest-env>=1.6.0"]
 
 [tool.uv]
 default-groups = ["dev", "test"]

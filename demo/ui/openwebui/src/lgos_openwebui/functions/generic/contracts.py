@@ -154,7 +154,7 @@ class OpenWebUIToolSpec(BaseModel):
     parameters: dict[str, JsonValue]
 
 
-class InterruptCancelled(Exception):  # ruff: ignore[error-suffix-on-exception-name] - Cancellation is control flow, not an application error.
+class InterruptCancelled(Exception):  # ruff: ignore[exception-class-without-error-suffix] - Cancellation is control flow, not an application error.
     """The user cancelled Open WebUI's native interrupt prompt."""
 
 

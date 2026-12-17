@@ -30,7 +30,7 @@ async def _double(*, item: LocalExperimentItem, **_kwargs: Any) -> int:
 
 def checks(
     *,
-    input: Any,  # ruff: ignore[builtin-argument-shadowing] - Langfuse passes the item input by this name.
+    input: Any,  # ruff: ignore[builtin-parameter-shadowing] - Langfuse passes the item input by this name.
     output: int,
     expected_output: Any,
     **_kwargs: Any,

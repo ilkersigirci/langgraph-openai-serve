@@ -19,7 +19,9 @@ from tests.graph.support.interrupt import (
     InterruptAnswerState,
     make_interrupt_graph,
     make_multi_interrupt_graph,
+    make_multiple_interrupts_in_one_node_graph,
     make_nested_multi_interrupt_graph,
+    make_nested_multiple_interrupts_in_one_node_graph,
     make_parallel_interrupt_graph,
     make_parallel_nested_interrupt_graph,
 )
@@ -32,6 +34,8 @@ from .support import (
     MULTI_TURN_MODEL,
     NESTED_MODEL,
     NESTED_MULTI_TURN_MODEL,
+    NESTED_ONE_NODE_MULTI_TURN_MODEL,
+    ONE_NODE_MULTI_TURN_MODEL,
     PARALLEL_MODEL,
 )
 
@@ -111,6 +115,16 @@ def fastapi_app(sqlite_checkpointer: AsyncSqliteSaver) -> FastAPI:
             ),
             NESTED_MULTI_TURN_MODEL: interrupt_config(
                 make_nested_multi_interrupt_graph(sqlite_checkpointer),
+                request_to_input=empty_answers,
+                output_to_message=render_answers,
+            ),
+            ONE_NODE_MULTI_TURN_MODEL: interrupt_config(
+                make_multiple_interrupts_in_one_node_graph(sqlite_checkpointer),
+                request_to_input=empty_answers,
+                output_to_message=render_answers,
+            ),
+            NESTED_ONE_NODE_MULTI_TURN_MODEL: interrupt_config(
+                make_nested_multiple_interrupts_in_one_node_graph(sqlite_checkpointer),
                 request_to_input=empty_answers,
                 output_to_message=render_answers,
             ),

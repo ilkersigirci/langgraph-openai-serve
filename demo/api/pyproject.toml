@@ -6,7 +6,7 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11,<3.15"
 dependencies = [
-    "httpx2>=2.13,<3",
+    "httpx2>=2.13",
     "langchain>=1.4.3",
     "langchain-openai>=1.6.6",
     "langchain-text-splitters>=1.1.0",
@@ -14,22 +14,22 @@ dependencies = [
     "markdown>=3.11",
     "numpy>=2.4.6", # NOTE: LangChain's InMemoryVectorStore needs it, but langchain-core does not install it.
     "packaging>=26.3",
-    "plotly>=6,<7",
+    "plotly>=7",
     "rank-bm25>=0.2.2",
 ]
 
 [dependency-groups]
 dev = [
-    "ruff>=0.16.10",
-    "ty>=0.0.84",
+    "ruff>=0.17.7",
+    "ty>=1.5.0",
     "marimo>=0.24.0",
     "polars>=1.9.0",
-    "sqlalchemy>=2.0,<3",
-    "pydantic-ai-slim[openai]>=1.107.0,<3.0.0",
+    "sqlalchemy>=2.0",
+    "pydantic-ai-slim[openai]>=1.107.0",
 ]
 test = [
-    "langgraph-checkpoint-sqlite>=3.1.0,<4",
-    "mcp>=2,<3",
+    "langgraph-checkpoint-sqlite>=3.1.0",
+    "mcp>=2",
     "pytest>=8.3.3",
     "pytest-cov>=5.0.0",
     "pytest-env>=1.6.0",
@@ -78,10 +78,10 @@ src = ["src", "tests"]
     "print", # Notebook cells display client responses on stdout.
     # Marimo generates cell signatures, names, and explicit returns from its DAG.
     "ANN",
-    "invalid-argument-name",
+    "non-lowercase-parameter-name",
     "non-lowercase-variable-in-function",
-    "too-many-arguments",
-    "too-many-positional-arguments",
+    "too-many-parameters",
+    "too-many-positional-parameters",
     "useless-return",
     "used-dummy-variable",
     "implicit-namespace-package",

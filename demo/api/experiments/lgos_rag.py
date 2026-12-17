@@ -396,7 +396,7 @@ def _page(url: str) -> str:
 
 def checks(
     *,
-    input: dict[str, Any],  # ruff: ignore[builtin-argument-shadowing] - Langfuse passes the item input by this name.
+    input: dict[str, Any],  # ruff: ignore[builtin-parameter-shadowing] - Langfuse passes the item input by this name.
     output: dict[str, Any],
     expected_output: dict[str, Any],
     **_kwargs: Any,
