@@ -151,6 +151,48 @@ async def test_docs_page_finds_the_schema_under_the_mount_prefix(
     assert schema.json()["servers"] == [{"url": "/openai/v1"}]
 
 
+@pytest.mark.parametrize("path", ["/responses", "/chat/completions"])
+async def test_documented_example_requests_work_unchanged(
+    graph_registry: GraphRegistry,
+    path: str,
+) -> None:
+    app = _bind_test_app(graph_registry, prefix="/v1")
+    schema = (await _get(app, "/v1/openapi.json")).json()
+    body = schema["paths"][path]["post"]["requestBody"]["content"]["application/json"]
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        responses = [
+            await client.post(f"/v1{path}", json=example["value"])
+            for example in body["examples"].values()
+        ]
+
+    text, streaming = responses
+    assert text.status_code == streaming.status_code == status.HTTP_200_OK
+    assert text.headers["content-type"] == "application/json"
+    assert streaming.headers["content-type"].startswith("text/event-stream")
+
+
+async def test_schema_documents_the_openai_error_envelope(
+    graph_registry: GraphRegistry,
+) -> None:
+    app = _bind_test_app(graph_registry, prefix="/v1")
+    schema = (await _get(app, "/v1/openapi.json")).json()
+
+    documented = schema["paths"]["/responses"]["post"]["responses"]
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        rejected = await client.post("/v1/responses", json={})
+
+    assert documented.keys() == {"200", "4XX"}
+    name = documented["4XX"]["content"]["application/json"]["schema"]["$ref"]
+    envelope = schema["components"]["schemas"][name.rsplit("/", 1)[1]]
+    assert rejected.status_code == status.HTTP_400_BAD_REQUEST
+    assert rejected.json().keys() == envelope["properties"].keys()
+
+
 async def test_openai_api_schema_describes_mounted_api(
     graph_registry: GraphRegistry,
     monkeypatch: pytest.MonkeyPatch,

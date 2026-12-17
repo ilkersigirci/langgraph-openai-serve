@@ -29,7 +29,8 @@ Browse and try the API in either page:
 | [Scalar](https://github.com/scalar/scalar) | `{prefix}/docs` |
 | Swagger | `{prefix}/docs/swagger` |
 
-They send the bearer key you enter with each call;
+Their example requests use your first registered graph, so you can send them
+unchanged; register an inexpensive one first. The pages send the bearer key you enter with each call;
 [your host checks it](how-to-guides/authentication.md). FastAPI also serves
 `{prefix}/openapi.json` and `{prefix}/redoc`. Set
 `LGOS_OPENAI_API_DOCS_ENABLED=False` to turn all of them off.

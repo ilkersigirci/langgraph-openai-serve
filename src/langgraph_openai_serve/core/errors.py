@@ -7,6 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from langchain_core.exceptions import ContextOverflowError
 from openai.types.shared import ErrorObject
+from pydantic import BaseModel
 from starlette.exceptions import HTTPException
 
 from langgraph_openai_serve.core.logging import (
@@ -16,6 +17,12 @@ from langgraph_openai_serve.core.logging import (
 )
 
 logger = get_logger(__name__)
+
+
+class ErrorResponse(BaseModel):
+    """The body of every error response."""
+
+    error: ErrorObject
 
 
 class InvalidRequestError(Exception):
@@ -54,7 +61,7 @@ def configure_openai_error_handlers(app: FastAPI) -> None:
 
 def openai_error_payload(error: ErrorObject) -> dict[str, Any]:
     """Create OpenAI error payload."""
-    return {"error": error.model_dump(mode="json")}
+    return ErrorResponse(error=error).model_dump(mode="json")
 
 
 async def _openai_error_response(  # ruff: ignore[unused-async] - Starlette runs sync exception handlers in a threadpool.
