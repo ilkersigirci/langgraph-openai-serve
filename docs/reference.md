@@ -22,9 +22,21 @@ By default `lgos serve` reports the installed LGOS version. Set
 application's package version. When mounting LGOS on an existing FastAPI app,
 set the host's `FastAPI(version=...)` before binding the routes.
 
-FastAPI docs for the mounted OpenAI app are disabled by default. Set
-`LGOS_OPENAI_API_DOCS_ENABLED=True` to expose `{prefix}/docs`, `{prefix}/redoc`,
-and `{prefix}/openapi.json`.
+Browse and try the API in either page:
+
+| Page | Path |
+| --- | --- |
+| [Scalar](https://github.com/scalar/scalar) | `{prefix}/docs` |
+| Swagger | `{prefix}/docs/swagger` |
+
+They send the bearer key you enter with each call;
+[your host checks it](how-to-guides/authentication.md). FastAPI also serves
+`{prefix}/openapi.json` and `{prefix}/redoc`. Set
+`LGOS_OPENAI_API_DOCS_ENABLED=False` to turn all of them off.
+
+The browser loads each page's files from a CDN. Without internet access, add routes
+for the same paths to your host app before LGOS mounts its API, and
+[serve the files yourself](https://fastapi.tiangolo.com/how-to/custom-docs-ui-assets/#self-hosting-javascript-and-css-for-docs).
 
 ### Responses Request
 
@@ -88,7 +100,7 @@ Package settings:
 | Setting | Default | Notes |
 | --- | --- | --- |
 | `LGOS_OPENAI_API_PREFIX` | `/v1` | Must start with `/`; trailing slash is normalized. |
-| `LGOS_OPENAI_API_DOCS_ENABLED` | `False` | Enables docs only for the mounted OpenAI app. |
+| `LGOS_OPENAI_API_DOCS_ENABLED` | `True` | Serves docs only for the mounted OpenAI app. |
 | `LGOS_ENABLE_LANGFUSE` | `False` | Lazily adds the package Langfuse callback to every graph run. |
 
 The `lgos` command adds the [server settings](how-to-guides/server.md#settings).

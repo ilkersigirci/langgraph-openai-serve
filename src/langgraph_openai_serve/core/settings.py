@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     )
 
     OPENAI_API_PREFIX: str = "/v1"
-    OPENAI_API_DOCS_ENABLED: bool = False
+    OPENAI_API_DOCS_ENABLED: bool = True
     ENABLE_LANGFUSE: bool = False
 
     @field_validator("OPENAI_API_PREFIX")

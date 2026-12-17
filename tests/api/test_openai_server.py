@@ -127,11 +127,12 @@ async def test_openai_api_docs_visibility_follows_settings(
 
     responses = [
         await _get(app, "/v1/docs"),
+        await _get(app, "/v1/docs/swagger"),
         await _get(app, "/v1/redoc"),
         await _get(app, "/v1/openapi.json"),
     ]
 
-    assert [response.status_code for response in responses] == [expected_status] * 3
+    assert [response.status_code for response in responses] == [expected_status] * 4
 
 
 async def test_openai_api_schema_describes_mounted_api(
@@ -150,6 +151,23 @@ async def test_openai_api_schema_describes_mounted_api(
     assert "/models" in schema["paths"]
     assert "/models/{model}" in schema["paths"]
     assert schema["servers"] == [{"url": "/v1"}]
+
+
+async def test_openai_api_schema_documents_the_bearer_key_without_requiring_it(
+    graph_registry: GraphRegistry,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        openai_server, "settings", Settings(OPENAI_API_DOCS_ENABLED=True)
+    )
+    app = _bind_test_app(graph_registry, prefix="/v1")
+
+    schema = (await _get(app, "/v1/openapi.json")).json()
+    (scheme,) = schema["components"]["securitySchemes"].values()
+
+    assert (scheme["type"], scheme["scheme"]) == ("http", "bearer")
+    assert schema["paths"]["/responses"]["post"]["security"]
+    assert (await _get(app, "/v1/models")).status_code == status.HTTP_200_OK
 
 
 async def test_mounted_api_leaves_http_telemetry_to_the_host(

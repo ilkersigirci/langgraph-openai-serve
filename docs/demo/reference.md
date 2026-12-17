@@ -209,8 +209,7 @@ without them, the final answer still arrives when the run ends.
 
 The API serves the OpenAI routes at the package's default `/v1` prefix, which
 the gateway wiring assumes. It also reads the package-owned
-`LGOS_OPENAI_API_DOCS_ENABLED` and `LGOS_ENABLE_LANGFUSE` settings documented
-in the package [Reference](../reference.md#settings). Langfuse's native
+`LGOS_ENABLE_LANGFUSE` setting documented in the package [Reference](../reference.md#settings). Langfuse's native
 `LANGFUSE_TRACING_ENVIRONMENT`, which `.env.example` derives from
 `DEMO_ENVIRONMENT`, labels the traces of the demo API, worker, and coding agent. Its settings model supports
 a local `.env` file; the installed LGOS package itself reads only process

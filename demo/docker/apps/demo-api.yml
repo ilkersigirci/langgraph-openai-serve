@@ -1,8 +1,4 @@
-x-lgos-package-environment: &lgos-package-environment
-  LGOS_OPENAI_API_DOCS_ENABLED: $LGOS_OPENAI_API_DOCS_ENABLED
-
 x-lgos-demo-api-environment: &lgos-demo-api-environment
-  <<: *lgos-package-environment
   LGOS_CORS_ORIGINS: $LGOS_CORS_ORIGINS
   LGOS_POSTGRES_URI: postgresql://lgos:lgos@lgos-db:5432/lgos
   LGOS_INTERRUPT_TTL_MINUTES: $LGOS_INTERRUPT_TTL_MINUTES

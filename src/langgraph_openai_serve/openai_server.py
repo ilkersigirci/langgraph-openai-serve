@@ -2,11 +2,13 @@
 
 from collections.abc import Awaitable, Callable
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Security
+from fastapi.security import HTTPBearer
 from starlette.middleware import Middleware
 from starlette.routing import Mount
 
 from langgraph_openai_serve.api.chat import views as chat_views
+from langgraph_openai_serve.api.docs import views as docs_views
 from langgraph_openai_serve.api.health import views as health_views
 from langgraph_openai_serve.api.middleware import RequestContextMiddleware
 from langgraph_openai_serve.api.models import views as models_views
@@ -91,8 +93,13 @@ class LanggraphOpenaiServe:
             # FastAPI's native telemetry belongs to the host app, so the host's
             # settings, including turning it off, also cover the mounted routes.
             telemetry={"tracing": False, "metrics": False, "logs": False},
-            # Without an OpenAPI URL, FastAPI serves no /docs or /redoc either.
+            # Without an OpenAPI URL, FastAPI serves no Swagger or ReDoc either.
             openapi_url="/openapi.json" if settings.OPENAI_API_DOCS_ENABLED else None,
+            # /docs is Scalar's.
+            docs_url="/docs/swagger",
+            # Documents the key OpenAI clients send, so the docs pages ask for it.
+            # Checking it belongs to the host.
+            dependencies=[Security(HTTPBearer(auto_error=False))],
         )
         # Dependencies in mounted routes resolve against the mounted app.
         openai_app.state.graph_registry = self.graph_registry
@@ -103,6 +110,8 @@ class LanggraphOpenaiServe:
         openai_app.include_router(health_views.router)
         openai_app.include_router(models_views.router)
         openai_app.include_router(responses_views.router)
+        if settings.OPENAI_API_DOCS_ENABLED:
+            openai_app.include_router(docs_views.router)
 
         self.app.router.routes.append(
             Mount(
