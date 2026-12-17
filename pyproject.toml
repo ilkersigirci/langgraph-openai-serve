@@ -43,6 +43,7 @@ dependencies = [
     "opentelemetry-api>=1.35.0,<2", # NOTE: Graph runs report through the API only; without an SDK it records nothing.
     "pydantic>=2.11,<3",
     "pydantic-settings>=2.9.0",
+    "scalar-fastapi>=1.14.1",
     "uvicorn>=0.51.0",
 ]
 

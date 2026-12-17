@@ -4,11 +4,11 @@ from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI, Request, Security
 from fastapi.security import HTTPBearer
+from scalar_fastapi import AgentScalarConfig, add_scalar_reference
 from starlette.middleware import Middleware
 from starlette.routing import Mount
 
 from langgraph_openai_serve.api.chat import views as chat_views
-from langgraph_openai_serve.api.docs import views as docs_views
 from langgraph_openai_serve.api.health import views as health_views
 from langgraph_openai_serve.api.middleware import RequestContextMiddleware
 from langgraph_openai_serve.api.models import views as models_views
@@ -111,7 +111,21 @@ class LanggraphOpenaiServe:
         openai_app.include_router(models_views.router)
         openai_app.include_router(responses_views.router)
         if settings.OPENAI_API_DOCS_ENABLED:
-            openai_app.include_router(docs_views.router)
+            add_scalar_reference(
+                openai_app,
+                route="/docs",
+                # Relative, because the host mounts this app under a prefix.
+                openapi_url="openapi.json",
+                scalar_js_url="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1",
+                authentication={"preferredSecurityScheme": "HTTPBearer"},
+                # The rest would contact scalar.com.
+                with_default_fonts=False,
+                telemetry=False,
+                hide_client_button=True,
+                show_developer_tools="never",
+                agent=AgentScalarConfig(disabled=True),
+                overrides={"mcp": {"disabled": True}},
+            )
 
         self.app.router.routes.append(
             Mount(

@@ -1,3 +1,6 @@
+import re
+from urllib.parse import urljoin
+
 import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient, Response
@@ -133,6 +136,19 @@ async def test_openai_api_docs_visibility_follows_settings(
     ]
 
     assert [response.status_code for response in responses] == [expected_status] * 4
+
+
+async def test_docs_page_finds_the_schema_under_the_mount_prefix(
+    graph_registry: GraphRegistry,
+) -> None:
+    app = _bind_test_app(graph_registry, prefix="/openai/v1")
+
+    page = await _get(app, "/openai/v1/docs")
+    schema_url = re.search(r'"url": "([^"]+)"', page.text)
+
+    assert schema_url is not None
+    schema = await _get(app, urljoin("/openai/v1/docs", schema_url[1]))
+    assert schema.json()["servers"] == [{"url": "/openai/v1"}]
 
 
 async def test_openai_api_schema_describes_mounted_api(

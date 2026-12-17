@@ -34,9 +34,10 @@ They send the bearer key you enter with each call;
 `{prefix}/openapi.json` and `{prefix}/redoc`. Set
 `LGOS_OPENAI_API_DOCS_ENABLED=False` to turn all of them off.
 
-The browser loads each page's files from a CDN. Without internet access, add routes
-for the same paths to your host app before LGOS mounts its API, and
-[serve the files yourself](https://fastapi.tiangolo.com/how-to/custom-docs-ui-assets/#self-hosting-javascript-and-css-for-docs).
+The browser loads each page's files from a CDN. For a site without internet access,
+add your own `{prefix}/docs` to the host app before LGOS mounts its API: call
+[`add_scalar_reference`](https://scalar.com/products/api-references/integrations/fastapi)
+with `scalar_js_url` set to a copy of the script that you serve.
 
 ### Responses Request
 

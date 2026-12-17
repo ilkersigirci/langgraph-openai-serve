@@ -111,11 +111,7 @@ async def main() -> None:
             messages=[{"role": "user", "content": "hello"}],
         )
 
-        # The wheel must carry the docs page.
-        docs = await http_client.get("/v1/docs")
-
     assert response.choices[0].message.content == "base install works"
-    assert docs.is_success
 
 
 if __name__ == "__main__":
