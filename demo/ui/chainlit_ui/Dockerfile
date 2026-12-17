@@ -2,7 +2,7 @@
 # checkout as the "chainlit_utils" named build context.
 FROM scratch AS chainlit_utils
 
-FROM ghcr.io/astral-sh/uv:0.13.6-python3.13-trixie-slim@sha256:e586c1c65b7071aec78f02c5587c76c5011159cd76b3d6f1255f40e48e850abc AS base
+FROM ghcr.io/astral-sh/uv:0.13.17-python3.13-trixie-slim@sha256:a6ced85b17bc59dd6655cccf3f5eaff122a447d3b5f8386cc16250e0721421ce AS base
 
 ARG PUID=1000
 ARG PGID=1000
