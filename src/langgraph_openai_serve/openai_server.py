@@ -2,17 +2,22 @@
 
 from collections.abc import Awaitable, Callable
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Security
+from fastapi.security import HTTPBearer
 from starlette.middleware import Middleware
 from starlette.routing import Mount
 
 from langgraph_openai_serve.api.chat import views as chat_views
+from langgraph_openai_serve.api.docs import add_docs
 from langgraph_openai_serve.api.health import views as health_views
 from langgraph_openai_serve.api.middleware import RequestContextMiddleware
 from langgraph_openai_serve.api.models import views as models_views
 from langgraph_openai_serve.api.responses import views as responses_views
 from langgraph_openai_serve.background import BackgroundBackend
-from langgraph_openai_serve.core.errors import configure_openai_error_handlers
+from langgraph_openai_serve.core.errors import (
+    ErrorResponse,
+    configure_openai_error_handlers,
+)
 from langgraph_openai_serve.core.logging import get_logger
 from langgraph_openai_serve.core.settings import normalize_openai_api_prefix, settings
 from langgraph_openai_serve.core.version import VERSION
@@ -36,8 +41,8 @@ class LanggraphOpenaiServe:
 
         Args:
             registry: The graphs to serve and their interrupt run coordinator.
-            app: The host FastAPI application to mount the OpenAI API on. If None,
-                a new FastAPI app will be created.
+            app: The host FastAPI application, whose version ``/v1/version``
+                reports. The default app uses the installed LGOS version.
             checkpoint_scope: Optional server-trusted resolver used to isolate
                 interrupt checkpoints by deployment or authenticated principal.
             background: Optional background backend.
@@ -87,12 +92,19 @@ class LanggraphOpenaiServe:
         openai_app = FastAPI(
             title="LangGraph OpenAI Compatible API",
             description="An OpenAI-compatible API for LangGraph",
-            version=VERSION,
+            version=self.app.version,
             # FastAPI's native telemetry belongs to the host app, so the host's
             # settings, including turning it off, also cover the mounted routes.
             telemetry={"tracing": False, "metrics": False, "logs": False},
-            # Without an OpenAPI URL, FastAPI serves no /docs or /redoc either.
+            # Without an OpenAPI URL, FastAPI serves no Swagger or ReDoc either.
             openapi_url="/openapi.json" if settings.OPENAI_API_DOCS_ENABLED else None,
+            # /docs is Scalar's.
+            docs_url="/docs/swagger",
+            # Documents the key OpenAI clients send, so the docs pages ask for it.
+            # Checking it belongs to the host.
+            dependencies=[Security(HTTPBearer(auto_error=False))],
+            # Every error has OpenAI's body, so this replaces FastAPI's default 422.
+            responses={"4XX": {"model": ErrorResponse}},
         )
         # Dependencies in mounted routes resolve against the mounted app.
         openai_app.state.graph_registry = self.graph_registry
@@ -103,6 +115,8 @@ class LanggraphOpenaiServe:
         openai_app.include_router(health_views.router)
         openai_app.include_router(models_views.router)
         openai_app.include_router(responses_views.router)
+        if settings.OPENAI_API_DOCS_ENABLED:
+            add_docs(openai_app, model=next(iter(self.graph_registry.graphs)))
 
         self.app.router.routes.append(
             Mount(

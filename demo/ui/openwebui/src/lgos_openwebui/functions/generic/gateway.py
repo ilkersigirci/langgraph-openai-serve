@@ -1,24 +1,19 @@
-"""Gateway settings, routes, and catalog decoding for the Generic Pipe."""
+"""Gateway settings, routes, and model catalog for the Generic Pipe."""
 
+import asyncio
 from dataclasses import dataclass
 from importlib import import_module
 from typing import Annotated, Any, Literal
 
-from openai import AsyncOpenAI
+from openai import APIError, AsyncOpenAI
 from openai.types import Model
 from pydantic import (
     AfterValidator,
     AnyHttpUrl,
-    BaseModel,
-    Field,
-    Json,
-    JsonValue,
     PlainValidator,
     TypeAdapter,
     ValidationError,
 )
-
-from .contracts import LGOS_MODEL_OWNER
 
 GatewayType = Literal["litellm", "bifrost"]
 AnyHttpUrlAdapter = TypeAdapter(AnyHttpUrl)
@@ -28,55 +23,6 @@ GatewayRoot = Annotated[
     AfterValidator(lambda value: str(value).rstrip("/")),
 ]
 GatewayRootAdapter = TypeAdapter(GatewayRoot)
-
-
-class _LiteLLMDeployment(BaseModel):
-    model_name: str = Field(min_length=1)
-    model_info: dict[str, JsonValue]
-
-
-class _LiteLLMCatalog(BaseModel):
-    data: list[_LiteLLMDeployment]
-
-
-class _BifrostAttributes(BaseModel):
-    lgos: Json[dict[str, JsonValue]] | None = None
-
-
-def bifrost_models(models: list[Model], model_prefix: str) -> list[Model]:
-    """Decode native catalog attributes; incomplete metadata stays visible."""
-    result = []
-    for model in models:
-        # Bifrost aliases omit owned_by; the public namespace identifies LGOS.
-        if not model.id.startswith(f"{model_prefix}/"):
-            continue
-        attributes = (model.model_extra or {}).get("additional_attributes", {})
-        try:
-            extension = _BifrostAttributes.model_validate(attributes).lgos
-        except ValidationError:
-            extension = None
-        result.append(model.model_copy(update={"lgos": extension}))
-    return result
-
-
-def litellm_models(payload: object, model_prefix: str) -> list[Model]:
-    """Expose namespaced LiteLLM models once per public model name."""
-    catalog = _LiteLLMCatalog.model_validate(payload)
-    return list(
-        {
-            item.model_name: Model.model_validate(
-                {
-                    "id": item.model_name,
-                    "object": "model",
-                    "created": 0,
-                    "owned_by": LGOS_MODEL_OWNER,
-                    "lgos": item.model_info.get("lgos"),
-                }
-            )
-            for item in catalog.data
-            if item.model_name.startswith(f"{model_prefix}/")
-        }.values()
-    )
 
 
 @dataclass(frozen=True)
@@ -144,12 +90,47 @@ async def gateway_connection(root_url: str) -> tuple[str, str]:
 async def gateway_models(
     client: AsyncOpenAI, gateway: GatewayConfig, model_prefix: str
 ) -> list[Model]:
-    """Read one namespace from the gateway's native metadata catalog."""
-    if gateway.provider_routing:
-        catalog = await client.models.list()
-        return bifrost_models(catalog.data, model_prefix)
-    payload = await client.get(f"{gateway.root_url}/model/info", cast_to=object)
-    return litellm_models(payload, model_prefix)
+    """Read every model of one gateway namespace with its LGOS metadata."""
+    catalog = await client.models.list()
+    models = [
+        model for model in catalog.data if model.id.startswith(f"{model_prefix}/")
+    ]
+    if not gateway.provider_routing:
+        return models
+    # Bifrost drops the metadata, so read it from each API's own list. An alias
+    # names the provider and graph it stands for.
+    targets = {
+        model.id: (model.model_extra or {}).get("alias", model.id) for model in models
+    }
+    providers = {target.partition("/")[0] for target in targets.values()}
+    details: dict[str, Model] = {}
+    for api_models in await asyncio.gather(
+        *(_api_models(client, gateway, provider) for provider in providers)
+    ):
+        details |= api_models
+    return [
+        details[targets[model.id]].model_copy(update={"id": model.id})
+        if targets[model.id] in details
+        else model
+        for model in models
+    ]
+
+
+async def _api_models(
+    client: AsyncOpenAI, gateway: GatewayConfig, provider: str
+) -> dict[str, Model]:
+    """Read one API's own model list, relayed by Bifrost's passthrough."""
+    passthrough = client.with_options(
+        base_url=f"{gateway.root_url}/openai_passthrough/v1"
+    )
+    try:
+        listed = await passthrough.models.list(
+            extra_headers={"x-model-provider": provider}
+        )
+    except APIError:
+        # Without metadata the models stay listed, with limited functionality.
+        return {}
+    return {f"{provider}/{model.id}": model for model in listed.data}
 
 
 def _client(

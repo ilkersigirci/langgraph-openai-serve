@@ -79,6 +79,15 @@ def test_lgos_reports_the_installed_package_version() -> None:
     assert result.stdout == f"lgos, version {version('langgraph_openai_serve')}\n"
 
 
+def test_serve_reports_the_selected_application_package() -> None:
+    def release(base_url: str) -> str:
+        return httpx2.get(f"{base_url}/version").json()["version"]
+
+    # Use another installed distribution to distinguish it from the LGOS CLI.
+    reported, _ = _serve([REGISTRY], {"LGOS_APP_PACKAGE": "fastapi"}, release)
+    assert reported == version("fastapi")
+
+
 def test_server_without_hatchet_background_skips_the_hatchet_sdk() -> None:
     # The SDK and gRPC add about a second to every process and test start.
     code = (

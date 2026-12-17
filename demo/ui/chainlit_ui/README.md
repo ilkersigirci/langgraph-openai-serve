@@ -8,18 +8,15 @@ The client uses Responses exclusively and never connects directly to an LGOS
 or Files container. `OPENAI_GATEWAY_TYPE=litellm|bifrost` selects the gateway.
 LiteLLM uses managed Responses routing; Bifrost uses its native Responses
 route. Both use their normal Files and aggregate MCP routes with the same
-gateway credential. LiteLLM discovery and settings read
-`/model/info`, using `model_name` unchanged and the full `model_info.lgos`
-extension. Bifrost reads native `/v1/models` and decodes the complete extension
-from the JSON string in `additional_attributes.lgos`.
-Before using independently started LiteLLM components, [sync the LGOS metadata](https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/docs/demo/litellm-sync.md).
-The full-stack `just demo/compose [--dev] [--otel]` variants do this; open
-the UI after the command completes.
+gateway credential. It reads each graph's `lgos` extension from the gateway's
+model list. The demo's gateway configurations
+support this; for another gateway, see the
+[proxy guide](https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/docs/how-to-guides/openai-proxies.md).
 
 Before starting, replace the example signing secret and configure the required
 S3-compatible bucket and credentials in `.env`.
 
-The small set of LGOS-specific model-detail fields and metadata keys used by
+The small set of LGOS-specific model fields and metadata keys used by
 this client is declared locally in
 [`lgos_protocol.py`](src/lgos_chainlit/lgos_protocol.py). That file links every
 declaration to its authoritative source in the main LGOS repository.
@@ -55,7 +52,7 @@ gateway authorization. By default, mock and OAuth login both use
 access token instead; the demo's `just demo/compose --sso` sets both. Delegated
 mode needs the gateway's
 API permission and `offline_access`, and a LiteLLM that validates those
-tokens, such as the demo's bundled one with `--sso`. LiteLLM must authorize `/model/info` as well as Responses,
+tokens, such as the demo's bundled one with `--sso`. LiteLLM must authorize the model routes, Responses,
 Files, and the speech models for the user's credential. See the
 [Chainlit guide](https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/docs/demo/chainlit.md#persistence-and-login)
 for both modes, key rotation, and logout behavior.

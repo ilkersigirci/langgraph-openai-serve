@@ -3,61 +3,7 @@
 from dataclasses import dataclass
 from typing import Literal
 
-from openai.types import Model
-from pydantic import BaseModel, Field, Json, JsonValue, ValidationError
-
-from lgos_chainlit.lgos_protocol import LGOS_MODEL_OWNER
-
 GatewayType = Literal["litellm", "bifrost"]
-
-
-class _LiteLLMDeployment(BaseModel):
-    model_name: str = Field(min_length=1)
-    model_info: dict[str, JsonValue]
-
-
-class _LiteLLMCatalog(BaseModel):
-    data: list[_LiteLLMDeployment]
-
-
-class _BifrostAttributes(BaseModel):
-    lgos: Json[dict[str, JsonValue]] | None = None
-
-
-def bifrost_models(models: list[Model]) -> list[Model]:
-    """Decode native catalog attributes; incomplete metadata stays visible."""
-    result = []
-    for model in models:
-        # Bifrost aliases omit owned_by; the public namespace identifies LGOS.
-        if not model.id.startswith("lgos/"):
-            continue
-        attributes = (model.model_extra or {}).get("additional_attributes", {})
-        try:
-            extension = _BifrostAttributes.model_validate(attributes).lgos
-        except ValidationError:
-            extension = None
-        result.append(model.model_copy(update={"lgos": extension}))
-    return result
-
-
-def litellm_models(payload: object) -> list[Model]:
-    """Expose LGOS metadata once per public LiteLLM model name."""
-    catalog = _LiteLLMCatalog.model_validate(payload)
-    return list(
-        {
-            item.model_name: Model.model_validate(
-                {
-                    "id": item.model_name,
-                    "object": "model",
-                    "created": 0,
-                    "owned_by": LGOS_MODEL_OWNER,
-                    "lgos": item.model_info["lgos"],
-                }
-            )
-            for item in catalog.data
-            if item.model_info.get("lgos") is not None
-        }.values()
-    )
 
 
 @dataclass(frozen=True)

@@ -1,6 +1,5 @@
 """Open WebUI model entries and model info for gateway graphs."""
 
-import json
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from typing import Any
@@ -96,43 +95,29 @@ async def test_pipe_lists_gateway_graphs_with_their_openwebui_model_info(
             {"enabled": {"type": "boolean", "title": "Enabled"}}, {"enabled": False}
         ),
     }
+    graph_model = {
+        "object": "model",
+        "created": 1,
+        "owned_by": "langgraph-openai-serve",
+    }
+    listed = {**graph_model, "id": model_id, "lgos": extension}
+    replies: dict[tuple[str, str | None], list[dict[str, Any]]] = {}
     if gateway_type == "bifrost":
-        path = "/v1/models"
-        catalog = {
-            "object": "list",
-            "data": [
-                {
-                    "id": model_id,
-                    "object": "model",
-                    "created": 1,
-                    "owned_by": "langgraph-openai-serve",
-                    "additional_attributes": {"lgos": json.dumps(extension)},
-                },
-                {"id": "openai/gpt-5", "object": "model", "owned_by": "openai"},
-                {
-                    "id": f"{model_prefix}-other/graph",
-                    "object": "model",
-                    "owned_by": "langgraph-openai-serve",
-                },
-            ],
-        }
-    else:
-        path = "/model/info"
-        catalog = {
-            "data": [
-                {"model_name": model_id, "model_info": {"lgos": extension}},
-                {"model_name": "openai/gpt-5", "model_info": {}},
-                {
-                    "model_name": f"{model_prefix}-other/graph",
-                    "model_info": {"lgos": extension},
-                },
-            ]
-        }
+        # Bifrost lists the model without its metadata; the API's own list has it.
+        api_list = ("/openai_passthrough/v1/models", model_prefix)
+        replies[api_list] = [{**listed, "id": "simple-graph"}]
+        del listed["lgos"]
+    replies["/v1/models", None] = [
+        listed,
+        {"id": "openai/gpt-5", "object": "model", "owned_by": "openai"},
+        {**graph_model, "id": f"{model_prefix}-other/graph"},
+    ]
 
     def handle(request: httpx.Request) -> httpx.Response:
-        assert request.url.path == path
         assert request.headers["Authorization"] == f"Bearer {credential}"
-        return httpx.Response(200, json=catalog)
+        route = (request.url.path, request.headers.get("x-model-provider"))
+        # Each list is read once, however many models it has.
+        return httpx.Response(200, json={"object": "list", "data": replies.pop(route)})
 
     serve_catalog(monkeypatch, handle)
     openwebui_connection(auth_type)
@@ -369,47 +354,62 @@ def test_models_without_lgos_metadata_stay_visible_with_limited_functionality() 
     ]
 
 
-async def test_reusable_pipe_omits_the_demo_example_by_default(monkeypatch) -> None:
+async def test_a_litellm_model_without_metadata_stays_listed(monkeypatch) -> None:
+    extension = {
+        "description": "Simple graph",
+        "features": [],
+        "server_tools": [],
+        "client_tools": [],
+    }
+    catalog = [{"id": "acme/simple-graph", "lgos": extension}, {"id": "acme/plain"}]
     serve_catalog(
-        monkeypatch,
-        lambda _: httpx.Response(
-            200,
-            json={
-                "data": [
-                    {
-                        "model_name": "acme/simple-graph",
-                        "model_info": {
-                            "lgos": {
-                                "description": "Simple graph",
-                                "features": [],
-                                "server_tools": [],
-                                "client_tools": [],
-                            }
-                        },
-                    }
-                ],
-            },
-        ),
+        monkeypatch, lambda _request: httpx.Response(200, json={"data": catalog})
     )
 
+    # Without its valve, the reusable Pipe leaves out the UserValves example.
     models = await configured_pipe(MODEL_PREFIX="acme").pipes()
 
-    assert [model["id"] for model in models] == ["acme/simple-graph"]
+    assert [(model["id"], model["name"]) for model in models] == [
+        ("acme/plain", "acme/plain (Limited functionality)"),
+        ("acme/simple-graph", "acme/simple-graph"),
+    ]
 
 
-async def test_namespaced_litellm_models_with_missing_metadata_remain_visible(
+async def test_bifrost_aliases_are_read_from_the_provider_they_stand_for(
     monkeypatch,
 ) -> None:
-    serve_catalog(
-        monkeypatch,
-        lambda _: httpx.Response(
-            200,
-            json={
-                "data": [{"model_name": "acme/graph", "model_info": {}}],
-            },
-        ),
-    )
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/models":
+            aliases = {"research": "research-api/agent", "offline": "offline-api/agent"}
+            return httpx.Response(
+                200,
+                json={
+                    "object": "list",
+                    "data": [
+                        {"id": f"acme/{name}", "alias": target}
+                        for name, target in aliases.items()
+                    ],
+                },
+            )
+        assert request.url.path == "/openai_passthrough/v1/models"
+        if request.headers["x-model-provider"] == "offline-api":
+            return httpx.Response(502, json={"error": {"message": "unreachable"}})
+        assert request.headers["x-model-provider"] == "research-api"
+        extension = {
+            "description": "Research agent",
+            "features": [],
+            "server_tools": [],
+            "client_tools": [],
+        }
+        return httpx.Response(200, json={"data": [{"id": "agent", "lgos": extension}]})
 
-    models = await configured_pipe(MODEL_PREFIX="acme").pipes()
+    serve_catalog(monkeypatch, handle)
 
-    assert models[0]["name"] == "acme/graph (Limited functionality)"
+    models = await configured_pipe(
+        OPENAI_GATEWAY_TYPE="bifrost", MODEL_PREFIX="acme"
+    ).pipes()
+
+    assert [(model["id"], model["name"]) for model in models] == [
+        ("acme/offline", "acme/offline (Limited functionality)"),
+        ("acme/research", "acme/research"),
+    ]

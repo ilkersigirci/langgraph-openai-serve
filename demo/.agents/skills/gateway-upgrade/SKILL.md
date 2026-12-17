@@ -13,8 +13,9 @@ Paths below are relative to the repository root.
 LiteLLM defaults to the public `ghcr.io/ilkersigirci/homeserver-litellm` image;
 `DEMO_LITELLM_IMAGE` in `demo/.env.example` owns its default pin; users can
 change the value in `demo/.env`. Upgrade that image in place unless the user
-requests a different distribution. Bifrost uses its official image. Keep image
-builds and patch maintenance outside this repository.
+requests a different distribution. Bifrost uses the official
+`maximhq/bifrost` image. Keep gateway image builds and patch maintenance
+outside this repository.
 
 ## Establish the Baseline
 
@@ -54,16 +55,16 @@ route or provider used here. In particular:
   prove upstream commentary events survive.
 - Distinguish model-bound uploads and encoded file IDs from the demo's shared
   Files provider. Preserve one file namespace across both graph APIs.
-- Verify model list and detail separately from inference. Bifrost clients use
-  native `/v1/models` attributes that the catalog job writes through the
-  undocumented `PUT /api/models/catalog`; `/openai/v1/models` still drops them.
-  Recheck that attributes still need a pricing row, that boot still requires
-  the pricing file to load, and recovery after the config store is recreated.
+- Verify the model list separately from inference. The UIs read each graph's
+  metadata from it: on LiteLLM through the custom image's
+  upstream-model-metadata plugin, on Bifrost from each API's own list through the
+  passthrough policy of the graph providers. Recheck that an idle Bifrost still
+  needs the keep-alive timeout below Uvicorn's.
 - Bifrost initially selects a Responses provider from the model prefix and
   ignores `x-model-provider` there. The public `lgos/coding-agent` alias then
   uses a native governance rule to reach the separate coding-agent provider.
-  Check both alias discovery (which omits `owned_by`) and routing before
-  changing how the UIs address models.
+  Check both alias discovery and routing before changing how the UIs address
+  models.
 - Bifrost resolves `env.` references in key values but not in `base_url`, so
   a different upstream needs a gitignored config copy via
   `DEMO_BIFROST_CONFIG`. Move the URL to the environment when a release
@@ -88,19 +89,17 @@ normally need no change. For an authorized local upgrade, preserve the running
 Compose overlays and recreate only the affected gateway with `--no-deps`.
 Wait for health before testing; do not reset its database or restart unrelated
 services to make a test pass.
-After recreating Bifrost, run `just demo/sync-bifrost` (add `--dev` for checkout
-images) to republish metadata into its fresh config store.
 
 From the repository root, use
 `just demo/test-litellm --editable` or
 `just demo/test-bifrost --editable`.
-LiteLLM checks native model info and managed routing against direct LGOS
-streaming; Bifrost checks native Responses, Files, MCP, and catalog attributes.
+Both check each graph's metadata. LiteLLM also checks managed routing against
+direct LGOS streaming; Bifrost checks native Responses, Files, and MCP.
 Validate the selected Compose profile with
 `OPENAI_GATEWAY_TYPE=litellm just demo/compose-config` (or `bifrost`).
 
 Cover both graph providers, text, commentary and `phase`, function-output
-continuation, Files lifecycle and input IDs, catalog metadata, and OpenAI
+continuation, Files lifecycle and input IDs, model metadata, and OpenAI
 errors. Extend the closest behavior test for relevant gaps. Keep remaining
 expected failures strict; remove an `xfail` only after verifying the restored
 behavior, and investigate an unexpected pass. Inspect gateway logs too:

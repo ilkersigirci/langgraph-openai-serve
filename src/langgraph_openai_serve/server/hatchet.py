@@ -68,7 +68,7 @@ def run_worker(factory: RegistryFactory, settings: ServerSettings) -> None:
     async def lifespan() -> AsyncGenerator[GraphRegistry, None]:
         async with (
             open_resources(settings) as resources,
-            open_registry(factory, resources) as registry,
+            open_registry(factory, resources, settings.ENABLED_GRAPHS) as registry,
         ):
             yield registry
 

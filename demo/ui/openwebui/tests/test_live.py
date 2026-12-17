@@ -54,12 +54,12 @@ async def test_only_the_pipe_lists_the_graphs_without_stored_model_records() -> 
         # Export leaves out the records that override a listed model's info.
         records = (await client.get("/api/v1/models/base")).raise_for_status().json()
 
-    model_ids = {model["id"] for model in models}
-    graphs = {
-        model_id for model_id in model_ids if model_id.startswith("generic.lgos/")
-    }
-    assert graphs
+    names = {model["id"]: model["name"] for model in models}
+    graphs = {model_id for model_id in names if model_id.startswith("generic.lgos/")}
+    # Both demo APIs are listed, and the gateway relays every graph's metadata.
+    assert {"generic.lgos/simple-graph", "generic.lgos/coding-agent"} <= graphs
+    assert not [name for name in names.values() if "Limited functionality" in name]
     # The connection's exclude_model_ids leaves the Pipe's namespace out.
-    assert not {model_id for model_id in model_ids if model_id.startswith("lgos/")}
+    assert not {model_id for model_id in names if model_id.startswith("lgos/")}
     # A stored record would replace the model info the Pipe lists.
     assert not graphs & {record["id"] for record in records}

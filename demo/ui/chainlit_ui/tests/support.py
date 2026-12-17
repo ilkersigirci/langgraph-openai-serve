@@ -214,17 +214,10 @@ def sse(*events: dict[str, Any], start: int = 0) -> httpx2.Response:
     )
 
 
-def model_info(models: dict[str, dict[str, object]]) -> httpx2.Response:
-    """Reply to LiteLLM's /model/info with each model's LGOS extension."""
-    return httpx2.Response(
-        200,
-        json={
-            "data": [
-                {"model_name": name, "model_info": {"lgos": lgos}}
-                for name, lgos in models.items()
-            ]
-        },
-    )
+def model_list(models: dict[str, dict[str, object]]) -> httpx2.Response:
+    """Reply to the model list with each model's LGOS extension."""
+    data = [{"id": model_id, "lgos": lgos} for model_id, lgos in models.items()]
+    return httpx2.Response(200, json={"object": "list", "data": data})
 
 
 async def select_profile(
@@ -235,7 +228,7 @@ async def select_profile(
     """Select a chat profile the way Chainlit does, then load its settings."""
     cl.context.session.chat_profile = model_id
     gateway.replies.append(
-        model_info(
+        model_list(
             {
                 model_id: {
                     "description": "Demo graph",
@@ -248,6 +241,8 @@ async def select_profile(
         )
     )
     await configure_chat_settings()
+    # Tests look only at the conversation that follows.
+    gateway.requests.clear()
 
 
 def user_message(content: str, **fields: Any) -> cl.Message:

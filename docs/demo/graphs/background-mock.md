@@ -106,8 +106,8 @@ Start the stack with the worker as described under **Background Worker** in
 just demo/test-background-gateway --editable
 ```
 
-The live test selects LiteLLM's `/v1` route and synced model, or Bifrost's
-`/openai/v1` route and `lgos/background-mock`, from `OPENAI_GATEWAY_TYPE`.
+The live test calls `lgos/background-mock` through LiteLLM's `/v1` route or
+Bifrost's `/openai/v1` route, selected by `OPENAI_GATEWAY_TYPE`.
 
 Open Chainlit on port 3002 or Open WebUI on port 3003, select a
 `background-mock` model, and enable **Run in background**. The UI shows the

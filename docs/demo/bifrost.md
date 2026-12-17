@@ -1,11 +1,9 @@
 # Bifrost Gateway
 
-The Compose stack runs the demo API and the coding-agent API behind one pinned
-Bifrost gateway. The demo API serves the example graphs; the coding-agent
-API serves its own graph. Both use the public `lgos/` model namespace while
-remaining independently deployed. The configuration at
-`demo/docker/configs/bifrost/config.json` belongs to the demo, not the LGOS
-package.
+Compose runs the official `maximhq/bifrost` image pinned in
+`demo/docker/apps/bifrost.yml`. The demo API and coding-agent API deploy
+independently and share the public `lgos/` model namespace. The demo owns
+the gateway configuration in `demo/docker/configs/bifrost/config.json`.
 
 !!! info "Native Responses preserves phase"
 
@@ -14,10 +12,8 @@ package.
     `/openai/v1` route preserves the tested `safety_identifier`, `input_file`,
     function-continuation, final-answer `phase`, and multiple commentary
     `phase` and `store: false` contracts, plus the upstream error `type` and
-    `param`. Model detail is not enabled on the graph providers, so
-    `models.retrieve` returns `400 unsupported_operation`, and governance
-    rejects an unknown provider-qualified model with its own `model_blocked`
-    error before LGOS sees the request.
+    `param`. Governance rejects an unknown provider-qualified model with its own
+    `model_blocked` error before LGOS sees the request.
 
 ## Run The Gateway
 
@@ -27,10 +23,9 @@ cp demo/.env.example demo/.env
 just demo/compose --dev
 ```
 
-The development command builds this checkout. Use `just demo/compose` with a
-published demo image containing the catalog sync. Both commands start Bifrost
-before the LGOS services and synchronize metadata once the graph APIs are
-healthy; no dashboard edits are required.
+The development command builds this checkout; `just demo/compose` uses the
+published demo images. No dashboard edits are required. Bifrost loads its
+public price list at startup, so its first start needs internet access.
 
 Bifrost exposes the graph and Files services as custom providers and uses its
 built-in `openai` provider for upstream model requests:
@@ -62,38 +57,14 @@ for the same bundle. See Bifrost's
 [Virtual MCP documentation](https://docs.getbifrost.ai/mcp/virtual-mcps) and
 [PostgreSQL Through Native MCP](graphs/mcp-postgres.md).
 
-Use Bifrost's native `/v1/models` endpoint to inspect the shared model catalog:
-
-```python title="Inspect the Bifrost catalog"
-import json
-import os
-
-from openai import OpenAI
-
-catalog = OpenAI(
-    base_url="http://localhost:3000/v1",
-    api_key=os.environ["OPENAI_GATEWAY_API_KEY"],
-)
-for model in catalog.models.list().data:
-    if model.id.startswith("lgos/"):
-        attributes = model.model_extra["additional_attributes"]
-        metadata = json.loads(attributes["lgos"])
-        print(model.id, metadata["description"], metadata["features"])
-```
-
 Bifrost's catalog owns the provider-qualified IDs. With Bifrost selected, the
 UIs send a catalog ID such as `lgos/simple-graph` unchanged to native
 `/openai/v1/responses`. Bifrost selects the provider from that prefix and
 forwards `simple-graph` upstream. The `coding-agent` alias on `lgos` makes
 `lgos/coding-agent` discoverable, and a native governance routing rule sends it
 to the separate `coding-agent` provider. Model listing is disabled on that
-provider, so it does not publish another public ID. Bifrost aliases omit
-`owned_by`; the UIs identify graph models by the `lgos/` namespace.
-
-The same catalog response supplies complete
-LGOS descriptions, features, and client settings through
-`additional_attributes.lgos`, encoded as a JSON string. Bifrost also displays
-`additional_attributes.description` in its model editor.
+provider, so it does not publish another public ID. The UIs identify graph
+models by the `lgos/` namespace.
 
 !!! warning "Bifrost ignores `x-model-provider` on Responses"
 
@@ -105,64 +76,65 @@ Select the Bifrost values in the shared
 [`.env.example`](https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/demo/.env.example)
 for both demo UIs.
 
-The clients derive the Responses route, native catalog route, and Files provider
+The clients derive the Responses route, metadata route, and Files provider
 from that explicit configuration. Host-side commands
 must instead receive a URL reachable from the host.
 
-## Declarative Model Metadata
+## Model Metadata
 
-The demo API's graph registrations remain the source of truth. Bifrost stores
-model attributes only on pricing rows, and only its pricing datasheet creates
-those rows. Bifrost loads that datasheet from
-`demo/docker/volumes/bifrost/catalog/pricing.json` through
-`framework.pricing.pricing_url` and does not start unless it loads, so the
-Compose service creates an empty one before Bifrost's first start.
+Bifrost's catalog lists every graph but drops its LGOS metadata. The graph
+providers therefore let clients read the API's own model list through
+Bifrost's passthrough, and allow nothing else on it:
 
-The `lgos-bifrost-sync` job, run from the demo API image against the running
-gateway, reads every graph's complete detail from both graph APIs and rewrites
-that datasheet with zero-priced Responses rows. Signed in as Bifrost's admin, it
-then reloads the datasheet and the provider's model list and replaces the
-`description` and `lgos` attributes of every graph row in one
-`PUT /api/models/catalog` transaction.
-
-`just demo/compose` runs the job once the graph APIs are healthy; open either
-UI after it finishes. A failed job stops the command, and a failed graph API
-keeps the previous datasheet. Dashboard edits to these attributes last until
-the next sync.
-
-After changing graph descriptions, features, or settings, run:
-
-```bash
-just demo/sync-bifrost --dev
+```json title="On the lgos and coding-agent providers"
+"passthrough": {
+  "allowed_routes": [{"methods": ["GET"], "path": "/v1/models"}]
+}
 ```
 
-Omit `--dev` when using published images. Chainlit rereads the catalog when a
-profile is selected, and Open WebUI when it loads its model list. Add
-independently deployed
-APIs to the catalog job with another `--source-url URL`. Graph IDs must be
-unique across APIs. Add the backend provider with model listing disabled and
-allow it on the virtual key, because Bifrost checks the routed provider. Then
-expose its graph IDs as aliases on `lgos` and route them with native
-governance rules, following the coding-agent configuration. For replicas of
-the same API, keep the same provider and point it at a stable service URL.
-A failed source or duplicate graph ID leaves the previous catalog intact.
+```python title="Read an API's graphs with their metadata"
+import os
 
-The gateway's SQLite config store is ephemeral, so a restarted or recreated
-gateway loses the attributes. `just demo/compose` republishes them; after
-restarting only Bifrost, run `just demo/sync-bifrost`.
+from openai import OpenAI
 
-!!! note "Graph pricing is zero"
+client = OpenAI(
+    base_url="http://localhost:3000/openai_passthrough/v1",
+    api_key=os.environ["OPENAI_GATEWAY_API_KEY"],
+    default_headers={"x-model-provider": "lgos"},
+)
+for model in client.models.list():
+    metadata = model.model_extra["lgos"]
+    print(model.id, metadata["description"], metadata["features"])
+```
 
-    Graph model calls reach Bifrost as separate `openai/*` requests, so
-    its logs record their tokens. The generated datasheet contains only the
-    graph rows and omits Bifrost's public prices, so cost reports and monetary
-    budgets do not measure that spend. It sets no token limits or model
-    capabilities.
+The metadata is always live: a changed or new graph needs no gateway change. The
+UIs send one such request per provider, however many graphs it has.
+Chainlit rereads it when a profile is selected, and Open WebUI when it loads its
+model list.
 
-Use `/v1/models` for metadata. The `/openai/v1/models` conversion omits these
-attributes, and the graph providers serve no model detail. The UI adapters
-decode the JSON string and keep **Limited functionality** handling for missing
-or malformed metadata.
+A listed graph without metadata has **Limited functionality**. That is the coding
+agent while either API is down, because Bifrost learns its `alias` from the demo
+API's list. The demo API's own graphs leave the list while that API is down. All
+of them return with the API.
+
+Routing rules do not apply to the passthrough. `/v1/models` returns a model's
+`alias`, such as `coding-agent/coding-agent` for `lgos/coding-agent`, and the UIs
+look the metadata up under that provider and graph instead.
+
+To add an independently deployed API, follow the coding-agent configuration: add
+its provider with model listing disabled and the same passthrough policy, allow
+it on the virtual key, because Bifrost checks the routed provider, expose each
+graph as an alias on `lgos` whose value is `<provider>/<graph>`, and route it
+with a native governance rule. For replicas of the same API, keep one provider
+and point it at a stable service URL.
+
+`keep_alive_timeout_in_seconds` of these providers stays below Uvicorn's five
+seconds. Otherwise Bifrost reuses connections the API has closed, and requests
+fail with 502.
+
+For tracing, start the gateway with the
+[OpenTelemetry overlay](opentelemetry.md#run-the-overlay) so Compose also
+installs the trace exporter.
 
 The bundled gateway requires `OPENAI_GATEWAY_API_KEY` on inference, Files,
 catalog, speech, and MCP requests. Bifrost loads it as one native virtual key whose
@@ -177,8 +149,8 @@ before exposing the gateway and retain Bifrost's required `sk-bf-` prefix.
 
 The dashboard and management API require the admin account that
 `governance.auth_config` reads from `BIFROST_ADMIN_USERNAME` and
-`BIFROST_ADMIN_PASSWORD`. Compose's startup reconciliation and the catalog sync
-send those credentials with HTTP Basic authentication. Replace the demo values
+`BIFROST_ADMIN_PASSWORD`. Compose's startup reconciliation sends those
+credentials with HTTP Basic authentication. Replace the demo values
 before exposing Bifrost beyond a trusted development host, and follow Bifrost's
 [authentication guidance](https://docs.getbifrost.ai/deployment-guides/config-json/client#authentication)
 to configure an encryption key and restrict browser origins. A virtual key
@@ -199,16 +171,23 @@ that pool.
 ## Configuration Boundary
 
 All Bifrost custom providers use `openai` as their base provider. `lgos`
-enables only model listing and native Responses. `lgos-files` enables
-only Files operations and targets the standalone S3-backed demo Files service.
+enables only model listing, native Responses, and the model-list passthrough.
+`lgos-files` enables only Files operations and targets the standalone S3-backed
+demo Files service.
 Upstream base URLs omit `/v1`, and the providers on the Compose network enable
 private-network access.
+
+When a graph accepts OpenAI custom tools, add a `datasheet_overrides` entry
+like the one for `server-tool`. Bifrost checks the **base provider** (`openai`)
+and the unprefixed graph ID. Set both `supports_custom_tools` and
+`supports_function_calling` so the gateway neither rewrites the tools as
+functions nor drops them. The same flags on `simple-graph` let LGOS reject
+an unregistered custom tool with the original OpenAI error.
 
 Enable `responses`, `responses_stream`, `responses_retrieve`, and
 `responses_cancel` explicitly under each custom graph provider's
 `allowed_requests`. Leave `model_retrieve` off: Bifrost's `/openai/v1` model
-detail carries only standard fields, and the coding-agent routing rule rewrites
-that graph's ID to `coding-agent/coding-agent`. The upstream is Bifrost's
+detail carries only standard fields. The upstream is Bifrost's
 built-in `openai` provider with `OPENAI_UPSTREAM_API_KEY`; graphs and Codex
 reach it through `/v1`. A built-in
 provider accepts every request type, so normalized requests without a
@@ -260,18 +239,17 @@ unrelated calls do not inherit database access.
 Usage-based token and cost controls require provider-reported token counts.
 LGOS returns aggregated usage on a completed Response, including the terminal
 streaming Response. Providers that do not report usage produce no usage object.
-The graphs' own model calls use the same virtual key, so its token counts
-include both a graph's reported usage and the upstream calls behind it.
+The graphs' own model calls reach Bifrost as separate `openai/*` requests, which
+it prices from its public price list. With the same virtual key, its token
+counts include both a graph's reported usage and the upstream calls behind it.
 
 Open WebUI and Chainlit use Bifrost native Responses when
 `OPENAI_GATEWAY_TYPE=bifrost`, discover provider-qualified models from its
-native `/v1/models` catalog, decode `additional_attributes.lgos`, and send those
-IDs unchanged to native inference. Neither client contains a provider list.
+native `/v1/models` catalog, and send those IDs unchanged to native inference.
+Neither client contains a provider list.
 
 Run `just demo/test-bifrost --editable` after starting the gateway.
-The command requires the native Responses, Files, MCP, and catalog-metadata
-contracts to pass and records the normalized model-detail gap as a strict
-expected failure.
+It checks the native Responses, Files, MCP, and model-metadata contracts.
 
 See Bifrost's
 [custom-provider documentation](https://docs.getbifrost.ai/providers/custom-providers)

@@ -45,21 +45,17 @@ async def test_registered_graphs_are_exposed_with_standard_model_fields(
     assert response.data[0].owned_by == "langgraph-openai-serve"
 
 
-async def test_retrieved_model_exposes_public_schema_and_defaults(
+async def test_models_expose_the_public_settings_schema_and_defaults(
     openai_client: AsyncOpenAI,
     graph_registry: GraphRegistry,
 ) -> None:
     bind_public_settings(graph_registry)
 
-    response = await openai_client.models.retrieve("test")
-    listed = await openai_client.models.list()
+    listed = (await openai_client.models.list()).data
 
-    # Only retrieval carries the settings descriptor.
-    assert [
-        "client_settings" in (model.model_extra or {})["lgos"] for model in listed.data
-    ] == [False]
-    extension = (response.model_extra or {})["lgos"]
-    client_settings = extension["client_settings"]
+    # One list call gives a client everything that retrieval does.
+    assert listed == [await openai_client.models.retrieve("test")]
+    client_settings = (listed[0].model_extra or {})["lgos"]["client_settings"]
     assert client_settings["json_schema"]["$schema"] == JSON_SCHEMA_DIALECT
     assert client_settings["json_schema"]["additionalProperties"] is False
     assert client_settings["json_schema"]["properties"]["enabled"] == {
@@ -90,18 +86,14 @@ async def test_models_advertise_sorted_features_and_tool_names(
         client_tools={"display_file"},
     )
 
-    response = await openai_client.models.retrieve("test")
     listed = await openai_client.models.list()
 
-    extension = (response.model_extra or {})["lgos"]
-    expected_extension = {
+    assert (listed.data[0].model_extra or {})["lgos"] == {
         "description": "DUMMY",
         "features": ["file_inputs", "interrupts", "mcp_tools"],
         "server_tools": ["package_version", "web_search"],
         "client_tools": ["display_file"],
     }
-    assert extension == expected_extension
-    assert (listed.data[0].model_extra or {})["lgos"] == (expected_extension)
 
 
 @pytest.mark.parametrize("api", ["responses", "chat"])

@@ -1346,6 +1346,7 @@ dependencies = [
     { name = "opentelemetry-api" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
+    { name = "scalar-fastapi" },
     { name = "uvicorn" },
 ]
 
@@ -1429,6 +1430,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.11,<3" },
     { name = "pydantic-settings", specifier = ">=2.9.0" },
     { name = "python-dotenv", marker = "extra == 'server'", specifier = ">=0.21.0" },
+    { name = "scalar-fastapi", specifier = ">=1.14.1" },
     { name = "structlog", marker = "extra == 'server'", specifier = ">=26.1.0,<27" },
     { name = "uvicorn", specifier = ">=0.51.0" },
 ]
@@ -2958,6 +2960,20 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/78/fa/0f9c2020dc316c53d983be011720b8157cc052b97e3f4dfa7db6d0f880a6/ruff-0.16.10-py3-none-win32.whl", hash = "sha256:2a12e01cb9156c10c466f63b46eaae5ecea28dfbd21b5836353ae498e7d1349a", size = 10139176, upload-time = "2026-10-01T18:03:13.267Z" },
     { url = "https://files.pythonhosted.org/packages/99/29/cfb0df9448d4d4ad48c2de029ada9ebd71baa6da983a6c77ee6c6cd0fe82/ruff-0.16.10-py3-none-win_amd64.whl", hash = "sha256:97f2015c92aa97105b0eab19eb5d224884399281cfc5da86a92db4ab5e7fb2ca", size = 10584734, upload-time = "2026-10-01T18:03:16.006Z" },
     { url = "https://files.pythonhosted.org/packages/fc/05/c16957eb287c3fc062e032619a25868d93d408a844b725bcf514f7a378ff/ruff-0.16.10-py3-none-win_arm64.whl", hash = "sha256:25a65fe998c4e6861ec079ada5826a2fc605e6cbccbe9dcd7fac1f54e791621b", size = 10366440, upload-time = "2026-10-01T18:03:19.04Z" },
+]
+
+[[package]]
+name = "scalar-fastapi"
+version = "1.14.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "pydantic" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/14/01/764cc72032fce74665947d54a697f5821f5cba8dd7406dc819d0d669c055/scalar_fastapi-1.14.1.tar.gz", hash = "sha256:6499d2ef79f4f4efd5a4cb7dee434260056c5d4a383014dbd0281d17d8bbbe27", size = 13777, upload-time = "2026-12-15T14:56:50.409Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e4/13/c04632743a06a6e3d79ebc07a65ca2df71c4cf124a7c96ec333139a0197b/scalar_fastapi-1.14.1-py3-none-any.whl", hash = "sha256:824da7c1da2c0a29a53539074c53cf66038da547b87dad19419d85a46b977932", size = 9990, upload-time = "2026-12-15T14:56:49.391Z" },
 ]
 
 [[package]]

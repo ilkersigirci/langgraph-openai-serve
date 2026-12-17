@@ -68,7 +68,7 @@ def test_package_import_ignores_working_directory_dotenv(tmp_path: Path) -> None
     result = _import_settings(tmp_path)
 
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "/v1 False False"
+    assert result.stdout.strip() == "/v1 True False"
 
 
 def test_package_settings_still_read_process_environment(tmp_path: Path) -> None:
@@ -76,12 +76,12 @@ def test_package_settings_still_read_process_environment(tmp_path: Path) -> None
         tmp_path,
         extra_env={
             "LGOS_OPENAI_API_PREFIX": "/openai/v1/",
-            "LGOS_OPENAI_API_DOCS_ENABLED": "True",
+            "LGOS_OPENAI_API_DOCS_ENABLED": "False",
         },
     )
 
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "/openai/v1 True False"
+    assert result.stdout.strip() == "/openai/v1 False False"
 
 
 def test_langfuse_cloud_endpoint_is_optional(

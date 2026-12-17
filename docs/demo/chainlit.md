@@ -27,9 +27,8 @@ the replayed answer text.
 
     Set `OPENAI_GATEWAY_TYPE=litellm|bifrost` once for both demo UIs. LiteLLM
     uses managed Responses; Bifrost uses native Responses. Files also use the
-    selected gateway's normal route. Metadata comes from LiteLLM's native
-    `/model/info` or Bifrost's native `/v1/models` attributes. Chainlit
-    never connects directly to the LGOS or Files containers and remains
+    selected gateway's normal route, and each graph's metadata is read through
+    the gateway. Chainlit never connects directly to the LGOS or Files containers and remains
     Responses-only.
 
 ## Run The UI
@@ -55,8 +54,7 @@ value before starting the UI; neither service reads the other's S3 settings.
     just demo/compose
     ```
 
-    It syncs model metadata into the gateway after Chainlit starts, so open
-    `http://localhost:3002` once the command completes.
+    Open `http://localhost:3002` once the command completes.
 
     With an external gateway, `just demo/up lgos-chainlit` starts only
     Chainlit and PostgreSQL.
@@ -95,26 +93,17 @@ value before starting the UI; neither service reads the other's S3 settings.
 Both modes apply pending Chainlit schema migrations when the UI starts. See
 [Docker Compose](docker.md#demo-services) for container endpoints.
 
-When starting components independently, sync model metadata before using the
-UI: [model sync](litellm-sync.md) for LiteLLM or `just demo/sync-bifrost` for
-Bifrost. The full-stack Compose targets do this automatically.
-Profile discovery and settings read `GET /model/info` with the current gateway
-credential. Entries with `model_info.lgos` become profiles; `model_name` is
-sent unchanged to managed `/v1/responses`. There are no provider allowlists,
-implicit prefixes, or per-provider catalog URLs.
-With Bifrost selected, native `/v1/models` supplies provider-qualified IDs and
-the full extension as a JSON string in `additional_attributes.lgos`.
-[Catalog sync](bifrost.md#declarative-model-metadata) publishes that metadata
-automatically during startup. Inference sends the catalog ID unchanged to
-native `/openai/v1/responses`. The demo API owns the descriptions and capabilities.
+Chainlit lists the gateway's `GET /v1/models` with the current gateway
+credential and shows each `lgos/` model as a profile. The description, features,
+and client-settings schema come with that list from
+[LiteLLM](../how-to-guides/openai-proxies.md#add-lgos-to-litellm), and from each
+API's own list through the passthrough of [Bifrost](bifrost.md#model-metadata).
+Inference sends the listed ID unchanged. The demo API owns the descriptions and capabilities.
 Chainlit keeps the Responses model usable for plain text but marks it as
-**Limited functionality** when an endpoint omits or strips them.
+**Limited functionality** when the gateway returns no valid metadata.
 
-LiteLLM's managed `/v1/models` response contains only the standard model
-fields, so it is not the UI catalog. The full `model_info.lgos` extension
-supplies descriptions, features, and client-settings schemas in one response.
-Selecting a profile rereads the selected gateway's native catalog so settings
-use current metadata and model permissions. Errors do not trigger a fallback to LGOS.
+Selecting a profile reads the list again, so settings use current metadata and
+model permissions. Errors do not trigger a fallback to LGOS.
 
 The gateway selector owns routing; users explicitly configure its type and root
 URL. Browser login and gateway authorization are separate settings: mock and
@@ -378,11 +367,10 @@ from its environment, which also allows the middle row.
     `Authorization: Bearer ...`.
 
     The gateway must accept delegated tokens on Responses, Files, MCP, and
-    native `GET /model/info`. The demo's LiteLLM `role_permissions` grant SSO
-    users the native `openai_routes`, `model_info_routes`, and
-    `mcp_inference_routes` route groups; no LGOS-specific path allowlist is
-    needed. The UI uses the list endpoint, which applies LiteLLM's caller model
-    permissions, and selects the model locally.
+    the model list. The demo's LiteLLM `role_permissions` grant SSO
+    users the native `openai_routes` and `mcp_inference_routes` route groups; no
+    LGOS-specific path allowlist is needed. LiteLLM applies the caller's model
+    permissions to the list.
 
     In delegated mode, Chainlit keeps credentials encrypted in
     `lgos_chainlit_oauth_sessions`, created at startup. Each login has a distinct

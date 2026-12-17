@@ -40,11 +40,9 @@ integration commands:
 | `just demo/test-openwebui` | Check the Open WebUI sync and the Generic Pipe against the running stack after an Open WebUI image change |
 | `just demo/chainlit [--port <port>]` | Apply Chainlit migrations and run the local UI process |
 | `just demo/marimo [--editable]` | Open the API notebook workspace |
-| `just demo/sync-litellm [--dev] -- <arguments>` | Run the one-shot container to reconcile all LGOS catalogs in one LiteLLM namespace; see [model sync](litellm-sync.md) |
-| `just demo/sync-bifrost [--dev]` | Regenerate pricing and synchronize all LGOS graph catalogs into Bifrost |
 | `just demo/sync-openwebui [<arguments>]` | Install the Open WebUI Functions through its API and set the Pipe's gateway valves; see [Open WebUI setup](open-webui.md#setup) |
-| `just demo/compose` | Start the default stack in dependency order, run its gateway-specific syncs, and leave it healthy in the background |
-| `just demo/compose --dev` | Build this checkout and run the same ordered startup and sync |
+| `just demo/compose` | Start the stack in dependency order and install the Open WebUI Functions when the `openwebui` profile is active |
+| `just demo/compose --dev` | Build this checkout and run the same ordered startup |
 | `just demo/compose --otel` | Run the ordered default stack with the OTEL overlay |
 | `just demo/compose --dev --otel` | Build the checkout and run the ordered stack with the OTEL overlay |
 | `just demo/compose --sso` | Run the ordered stack with OIDC login and each user's token sent to the gateway; combine with `--dev` or `--otel` |
@@ -89,27 +87,29 @@ Open WebUI always runs its pinned published image. See the
 [Chainlit](chainlit.md#run-the-ui) and [Open WebUI](open-webui.md#setup) guides.
 
 `just demo/test-litellm --editable` and
-`just demo/test-bifrost --editable` run the focused OpenAI SDK
-checks.
-`just demo/test-background-gateway --editable` selects the route and model from
-`OPENAI_GATEWAY_TYPE`; use `--base-url` and `--model` to override them.
+`just demo/test-bifrost --editable` run the OpenAI SDK checks for the
+respective bundled gateway. `just demo/test-background-gateway --editable`
+selects the route from `OPENAI_GATEWAY_TYPE` and calls `lgos/background-mock`.
+Override them with `--base-url` and `--model`, for example
+`--model lgos/alice/background-mock` on a shared LiteLLM.
 `OPENAI_GATEWAY_TYPE=litellm|bifrost` selects the
 gateway used by both maintained UIs. Responses and Files use its normal
-managed/native routes. LiteLLM metadata comes from native `/model/info` after
-[model sync](litellm-sync.md); Bifrost metadata comes from native `/v1/models`
-after [catalog sync](bifrost.md#declarative-model-metadata).
+managed/native routes, and each graph's metadata is read through
+[LiteLLM](../how-to-guides/openai-proxies.md#add-lgos-to-litellm) or
+[Bifrost](bifrost.md#model-metadata).
 
 ## Stack Settings
 
 | Setting | Purpose |
 | --- | --- |
 | `DEMO_IMAGE_TAG` | Tag selected for the published demo images; the coding-agent image is built locally |
+| `DEMO_ENVIRONMENT` | Lowercase stack name, `local` by default, that sets the Hatchet namespace and telemetry environment. Give each stack on [shared services](shared-services.md) its own |
 | `PUID` | Host user ID used by Compose services |
 | `PGID` | Host group ID used by Compose services |
 | `LGOS_*_PORT` | Host ports for the gateway, database, UIs, demo APIs, and Files API |
 | `DEMO_GATEWAY_HOST_URL` | Gateway root used by the local Chainlit, API, worker, and notebook processes and integration tests |
 | `OPENAI_GATEWAY_TYPE` | Gateway used by the demo UIs and model clients: `litellm` or `bifrost` |
-| `COMPOSE_PROFILES` | Native Compose profiles; `.env.example` selects the bundled gateway via `${OPENAI_GATEWAY_TYPE}`. Leave empty to use an existing gateway |
+| `COMPOSE_PROFILES` | Native Compose profiles; `.env.example` selects the bundled gateway via `${OPENAI_GATEWAY_TYPE}` and the bundled Open WebUI via `openwebui`. Leave either out to use a deployed one |
 | `OPENAI_GATEWAY_BASE_URL` | Required gateway root without `/v1`; the example uses the selected service's Compose DNS name |
 | `OPENAI_GATEWAY_API_KEY` | Shared static credential used by both UIs for model discovery, Responses, Files, speech, and MCP unless the [SSO overlay](docker.md#sso-overlay) sends each user's token; the bundled LiteLLM configuration uses it as its demo master key and Bifrost loads it as its scoped demo virtual key |
 | `DEMO_GRAPH_GATEWAY_API_KEY` | Gateway credential the graph and coding-agent APIs use for their model calls. Defaults to `OPENAI_GATEWAY_API_KEY`; with the [SSO overlay](docker.md#sso-overlay) or in production, create a dedicated non-admin key in the gateway so the APIs never hold its admin key |
@@ -122,14 +122,12 @@ after [catalog sync](bifrost.md#declarative-model-metadata).
 | `LGOS_MCP_DB_PASSWORD` | Password for the dedicated read-only `lgos_mcp` PostgreSQL login; DBHub receives it through an interpolated individual connection field, so URL encoding is not required |
 | `LGOS_MCP_AUTH_TOKEN` | Internal bearer token used by LiteLLM or Bifrost when it connects to DBHub |
 | `DEMO_CHAINLIT_ENABLE_OAUTH_TOKEN_FORWARDING` | Forward the signed-in user's OAuth access token to the gateway instead of using the static Chainlit key when Chainlit runs outside Compose; the [SSO overlay](docker.md#sso-overlay) sets it. See [Chainlit login](chainlit.md#persistence-and-login) |
-| `LITELLM_SYNC_BASE_URL` | Native LiteLLM administrator-key root reachable from the deployment sync container |
 | `DEMO_SSO_ISSUER` | The OIDC issuer of the [SSO overlay](docker.md#sso-overlay), shared by both UIs' logins and LiteLLM's token validation, which finds its signing keys through the issuer's discovery document |
 | `LITELLM_OIDC_AUDIENCE` | Audience those tokens must carry; both UIs request it with the `llm:invoke` scope the bundled LiteLLM requires |
 | `DEMO_LITELLM_URL` | Public LiteLLM URL for its Admin UI SSO login with the SSO overlay |
 | `LITELLM_CLIENT_ID`, `LITELLM_CLIENT_SECRET` | LiteLLM's OIDC client for that login |
 | `DEMO_LITELLM_OAUTH_AUTHORIZATION_ENDPOINT`, `DEMO_LITELLM_OAUTH_TOKEN_ENDPOINT`, `DEMO_LITELLM_OAUTH_USERINFO_ENDPOINT` | The provider's endpoints for that login; LiteLLM does not use discovery |
-| `LITELLM_MASTER_KEY` | Credential for model synchronization only. Export external admin keys from CI or the operator environment, not the shared UI `demo/.env` |
-| `BIFROST_ADMIN_USERNAME`, `BIFROST_ADMIN_PASSWORD` | Admin account for Bifrost's dashboard and management API, read by its `governance.auth_config`; the catalog sync and Compose's startup reconciliation sign in with it. Replace the demo values before exposing Bifrost |
+| `BIFROST_ADMIN_USERNAME`, `BIFROST_ADMIN_PASSWORD` | Admin account for Bifrost's dashboard and management API, read by its `governance.auth_config`; Compose's startup reconciliation signs in with it. Replace the demo values before exposing Bifrost |
 | `DEMO_LITELLM_IMAGE` | Required image reference; change it in `demo/.env` to select another compatible image. See [Docker Compose](docker.md#demo-services) |
 | `RESTART_POLICY` | Restart policy for services configured by the OTEL overlay |
 | `DEMO_OPENWEBUI_IMAGE` | Required image reference; change it in `demo/.env` to select another compatible image. See [Open WebUI setup](open-webui.md#setup) |
@@ -138,16 +136,16 @@ after [catalog sync](bifrost.md#declarative-model-metadata).
 ## Integration Test Settings
 
 Live test recipes read their endpoints from the `DEMO_TEST_*` values in
-`demo/.env.example`. Their native options can override those defaults:
+`demo/.env.example`. The full gateway suites call the bundled gateway's
+`lgos/<graph>` models and expect every graph enabled. Their native options can override those defaults:
 
 ```bash
 just demo/test-postgres --uri postgresql://lgos:lgos@localhost:5432/lgos --editable
 just demo/test-direct --base-url http://localhost:3104/v1 --files-url http://localhost:3106/v1
-just demo/test-litellm --base-url https://litellm.example.com/v1 -- --verbose
+just demo/test-litellm --base-url http://localhost:3100/v1 -- --verbose
 ```
 
-Use `just --usage demo/test-bifrost` for the normalized and catalog endpoint
-options. `--editable` overlays the parent LGOS checkout;
+Use `just --usage demo/test-bifrost` for the endpoint options. `--editable` overlays the parent LGOS checkout;
 arguments after `--` go to pytest. CI can export `DEMO_API_TEST_POSTGRES_URI`
 and run `just demo/test-postgres --editable` without a dotenv file.
 
@@ -160,10 +158,10 @@ optionally together with `--dev`:
 | --- | --- |
 | `OTEL_COLLECTOR_GATEWAY_ENDPOINT` | Required. OTLP/HTTP base URL for the host or platform gateway |
 | `OTEL_SERVICE_NAMESPACE` | Namespace default for application and Collector signals |
-| `OTEL_DEPLOYMENT_ENVIRONMENT` | Environment default for application and Collector signals |
 | `OTEL_HOST_NAME` | Required. Stable host identity added by the local Collector |
 
-The OTEL overlay uses the OpenTelemetry `always_on` sampler, so application
+`DEMO_ENVIRONMENT` sets the `deployment.environment.name` of application and
+Collector signals. The OTEL overlay uses the OpenTelemetry `always_on` sampler, so application
 traces are exported without SDK sampling. The selected remote backend owns
 retention.
 
@@ -176,9 +174,10 @@ gateway intentionally accepts cleartext OTLP/HTTP.
 
 The demo API and its worker run `lgos serve` and `lgos worker`. Their server
 settings, including `LGOS_POSTGRES_URI`, `LGOS_INTERRUPT_TTL_MINUTES`,
-`LGOS_BACKGROUND`, `LGOS_HATCHET_WORKER_SLOTS`, and `LGOS_CORS_ORIGINS`, are
-described in [Run The LGOS Server](../how-to-guides/server.md#settings). The
-graphs share `OPENAI_GATEWAY_BASE_URL` with the UIs and call it with
+`LGOS_BACKGROUND`, `LGOS_HATCHET_WORKER_SLOTS`, `LGOS_CORS_ORIGINS`, and
+`LGOS_ENABLED_GRAPHS`, are described in
+[Run The LGOS Server](../how-to-guides/server.md#settings).
+The graphs share `OPENAI_GATEWAY_BASE_URL` with the UIs and call it with
 `DEMO_GRAPH_GATEWAY_API_KEY`, which defaults to the UIs' key. Model calls use
 `/v1`. The local API, worker, and notebook recipes set the gateway root to
 `DEMO_GATEWAY_HOST_URL` and the key to `DEMO_GRAPH_GATEWAY_API_KEY`.
@@ -193,8 +192,9 @@ Graph-specific settings use the `DEMO_API_` prefix:
 | `DEMO_API_WEB_SEARCH_BACKEND` | `http` for self-hosted search or `openai` for the upstream Responses tool |
 | `DEMO_API_WEB_SEARCH_URL` | SearXNG or Degoog JSON search endpoint used by the `http` backend |
 | `DEMO_API_FILES_BASE_URL` | Central Files API read by the `file-input` and `deep-research` graphs. |
+| `DEMO_API_FILES_DOCKER_URL` | The same Files API for the API containers. It must be the gateway's Files provider, which stores the attachments graphs receive by file ID. |
 | `HATCHET_CLIENT_TOKEN` | Hatchet's native client credential shared by the demo API and worker; leave it out of committed files outside this local template. |
-| `HATCHET_CLIENT_NAMESPACE` | Native Hatchet resource prefix shared by the demo API and worker. |
+| `HATCHET_CLIENT_NAMESPACE` | Native Hatchet resource prefix shared by the demo API and worker; `.env.example` derives it from `DEMO_ENVIRONMENT`, so a worker runs only its own stack's jobs. |
 | `HATCHET_CLIENT_OPENTELEMETRY_EXCLUDED_ATTRIBUTES` | Native SDK JSON list of span attributes to omit. The demo defaults to `["payload","additional_metadata"]`; trace propagation is preserved. |
 
 The background demo uses the `create_hatchet_task` defaults: 30-minute
@@ -209,8 +209,9 @@ without them, the final answer still arrives when the run ends.
 
 The API serves the OpenAI routes at the package's default `/v1` prefix, which
 the gateway wiring assumes. It also reads the package-owned
-`LGOS_OPENAI_API_DOCS_ENABLED` and `LGOS_ENABLE_LANGFUSE` settings documented
-in the package [Reference](../reference.md#settings). Its settings model supports
+`LGOS_ENABLE_LANGFUSE` setting documented in the package [Reference](../reference.md#settings). Langfuse's native
+`LANGFUSE_TRACING_ENVIRONMENT`, which `.env.example` derives from
+`DEMO_ENVIRONMENT`, labels the traces of the demo API, worker, and coding agent. Its settings model supports
 a local `.env` file; the installed LGOS package itself reads only process
 environment values or explicit constructor arguments.
 

@@ -43,7 +43,10 @@ app.add_middleware(APIKeyMiddleware)
 LanggraphOpenaiServe(registry=registry, app=app).bind_openai_api(prefix=API_PREFIX)
 ```
 
-1.  Leave health endpoints public when the deployment platform needs probes.
+1.  Leave health endpoints public when the deployment platform needs probes. To
+    open the [API pages](../reference.md#openai-compatible-api) in a browser, also leave
+    `/v1/openapi.json`, `/v1/docs`, and paths under `/v1/docs/` public: a browser
+    cannot send the key for the page itself, only with the calls made from it.
 2.  Apply this middleware only to the OpenAI API prefix it binds.
 3.  Read the standard bearer token used by OpenAI-compatible clients.
 4.  Return `401` with a standard authentication challenge when validation fails.

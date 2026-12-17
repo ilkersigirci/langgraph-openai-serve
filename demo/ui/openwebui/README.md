@@ -55,9 +55,9 @@ its API key with `bearer`, or each user's token with `system_oauth`. It reads
 that connection on every request, so its valves hold no credential; without the
 connection, it lists no graphs.
 
-The gateway must already publish the graphs as `acme/<graph>`, for example
-through the [LiteLLM sync](https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/docs/demo/litellm-sync.md)
-with `--prefix acme`. The Pipe lists them as `generic.acme/<graph>`, with the
+The gateway must already serve the graphs as `acme/<graph>` with their LGOS
+metadata. See [Add LGOS To LiteLLM](https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/docs/how-to-guides/openai-proxies.md#add-lgos-to-litellm).
+The Pipe lists them as `generic.acme/<graph>`, with the
 descriptions, settings, and tools it reads from the gateway on every model-list
 load; chats refer to that ID, so keep the prefix and `--function-id` stable.
 
@@ -79,7 +79,7 @@ explains each setting and the image's patches.
 
 ## Demo
 
-`just demo/compose` runs `just demo/sync-openwebui` once Open WebUI is up; rerun
+`just demo/compose` runs `just demo/sync-openwebui` once its bundled Open WebUI is up; rerun
 it after editing a Function. The demo also installs the **UserValves Simple /
 simple-graph** example with `--include-demo-functions`. The SSO overlay turns
 password sign-in off, so set `DEMO_OPENWEBUI_SYNC_API_KEY` to an SSO admin's API

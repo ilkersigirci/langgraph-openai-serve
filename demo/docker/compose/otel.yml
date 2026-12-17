@@ -19,7 +19,7 @@ x-lgos-otel-environment: &lgos-otel-environment
   OTEL_SEMCONV_STABILITY_OPT_IN: http
   # Preserve complete distributed traces; sampling is disabled for this demo.
   OTEL_TRACES_SAMPLER: always_on
-  OTEL_RESOURCE_ATTRIBUTES: service.namespace=$OTEL_SERVICE_NAMESPACE,deployment.environment.name=$OTEL_DEPLOYMENT_ENVIRONMENT
+  OTEL_RESOURCE_ATTRIBUTES: service.namespace=$OTEL_SERVICE_NAMESPACE,deployment.environment.name=$DEMO_ENVIRONMENT
 
 x-lgos-otel-server-environment: &lgos-otel-server-environment
   <<: *lgos-otel-environment
@@ -80,7 +80,7 @@ services:
     environment:
       OTEL_COLLECTOR_GATEWAY_ENDPOINT: $OTEL_COLLECTOR_GATEWAY_ENDPOINT
       OTEL_SERVICE_NAMESPACE: $OTEL_SERVICE_NAMESPACE
-      OTEL_DEPLOYMENT_ENVIRONMENT: $OTEL_DEPLOYMENT_ENVIRONMENT
+      OTEL_DEPLOYMENT_ENVIRONMENT: $DEMO_ENVIRONMENT
       OTEL_HOST_NAME: $OTEL_HOST_NAME
       GOMEMLIMIT: 800MiB
 
@@ -169,6 +169,13 @@ services:
         condition: service_started
 
   lgos-bifrost:
+    volumes:
+      - type: bind
+        source: ../configs/bifrost/otel.json
+        target: /app/otel.json
+        read_only: true
+        bind:
+          create_host_path: false
     networks:
       - default
       - lgos-otel-ingest

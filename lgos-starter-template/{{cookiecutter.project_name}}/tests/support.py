@@ -22,7 +22,12 @@ def create_test_app(*, background: Literal["none", "memory"] = "none") -> FastAP
     return create_app(
         lambda resources: create_registry(resources, model=model),
         # Explicit values win over LGOS_* variables that just loads from .env.
-        settings=ServerSettings(POSTGRES_URI=None, BACKGROUND=background),
+        settings=ServerSettings(
+            APP_PACKAGE="{{ cookiecutter.project_name }}",
+            POSTGRES_URI=None,
+            BACKGROUND=background,
+            ENABLED_GRAPHS=None,
+        ),
     )
 
 

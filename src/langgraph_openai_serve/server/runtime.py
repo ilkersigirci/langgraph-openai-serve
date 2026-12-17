@@ -1,8 +1,8 @@
 """Persistence the server owns and passes to the application's registry."""
 
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Callable, Collection
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import Any, cast
 
@@ -104,20 +104,38 @@ async def open_resources(
 async def open_registry(
     factory: RegistryFactory,
     resources: ServerResources,
+    enabled_graphs: Collection[str] | None = None,
 ) -> AsyncGenerator[GraphRegistry, None]:
     """
     Build the registry, entering it when the factory owns resources.
 
     Yields:
-        The registry to serve until the process stops.
+        The enabled graphs of the registry, to serve until the process stops.
 
     """
     registry = factory(resources)
     if isinstance(registry, GraphRegistry):
-        yield registry
+        yield _enabled(registry, enabled_graphs)
         return
     async with registry as opened:
-        yield opened
+        yield _enabled(opened, enabled_graphs)
+
+
+def _enabled(
+    registry: GraphRegistry, enabled_graphs: Collection[str] | None
+) -> GraphRegistry:
+    if enabled_graphs is None:
+        return registry
+    # A typo must stop startup rather than quietly serve fewer graphs.
+    if unknown := sorted(set(enabled_graphs) - registry.graphs.keys()):
+        msg = (
+            f"LGOS_ENABLED_GRAPHS names unknown graphs {unknown}; "
+            f"choose from {sorted(registry.graphs)}."
+        )
+        raise ValueError(msg)
+    return replace(
+        registry, graphs={model: registry.graphs[model] for model in enabled_graphs}
+    )
 
 
 async def expire_paused_runs(

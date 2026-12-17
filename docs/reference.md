@@ -8,18 +8,37 @@ deployment's ASGI server or ingress proxy.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/v1/models` | List registered graph models with LGOS descriptions, features, and tool names. |
-| `GET` | `/v1/models/{model}` | Retrieve one model with the required LGOS metadata extension. |
+| `GET` | `/v1/models` | List registered graph models with their LGOS metadata extension. |
+| `GET` | `/v1/models/{model}` | Retrieve one model, as the list has it. |
 | `POST` | `/v1/responses` | Run a graph now or accept an opted-in background Response. |
 | `GET` | `/v1/responses/{response_id}` | Retrieve an authorized background Response, or stream its events with `stream=true` and `starting_after`. |
 | `POST` | `/v1/responses/{response_id}/cancel` | Cancel an active background Response; a finished one returns `400`. |
 | `POST` | `/v1/chat/completions` | Run a graph through OpenAI chat completions. |
 | `GET` | `/v1/health` | Health check. |
-| `GET` | `/v1/version` | The installed LGOS version, as `{"version": "..."}`. |
+| `GET` | `/v1/version` | The serving application's version as `{"version": "..."}`. |
 
-FastAPI docs for the mounted OpenAI app are disabled by default. Set
-`LGOS_OPENAI_API_DOCS_ENABLED=True` to expose `{prefix}/docs`, `{prefix}/redoc`,
-and `{prefix}/openapi.json`.
+By default `lgos serve` reports the installed LGOS version. Set
+[`LGOS_APP_PACKAGE`](how-to-guides/server.md#http-server) to report your
+application's package version. When mounting LGOS on an existing FastAPI app,
+set the host's `FastAPI(version=...)` before binding the routes.
+
+Browse and try the API in either page:
+
+| Page | Path |
+| --- | --- |
+| [Scalar](https://github.com/scalar/scalar) | `{prefix}/docs` |
+| Swagger | `{prefix}/docs/swagger` |
+
+Their example requests use your first registered graph, so you can send them
+unchanged; register an inexpensive one first. The pages send the bearer key you enter with each call;
+[your host checks it](how-to-guides/authentication.md). FastAPI also serves
+`{prefix}/openapi.json` and `{prefix}/redoc`. Set
+`LGOS_OPENAI_API_DOCS_ENABLED=False` to turn all of them off.
+
+The browser loads each page's files from a CDN. For a site without internet access,
+add your own `{prefix}/docs` to the host app before LGOS mounts its API: call
+[`add_scalar_reference`](https://scalar.com/products/api-references/integrations/fastapi)
+with `scalar_js_url` set to a copy of the script that you serve.
 
 ### Responses Request
 
@@ -83,7 +102,7 @@ Package settings:
 | Setting | Default | Notes |
 | --- | --- | --- |
 | `LGOS_OPENAI_API_PREFIX` | `/v1` | Must start with `/`; trailing slash is normalized. |
-| `LGOS_OPENAI_API_DOCS_ENABLED` | `False` | Enables docs only for the mounted OpenAI app. |
+| `LGOS_OPENAI_API_DOCS_ENABLED` | `True` | Serves docs only for the mounted OpenAI app. |
 | `LGOS_ENABLE_LANGFUSE` | `False` | Lazily adds the package Langfuse callback to every graph run. |
 
 The `lgos` command adds the [server settings](how-to-guides/server.md#settings).
@@ -141,7 +160,7 @@ package. See
 - `features`: `GraphFeature` values that enable optional server behavior or
   advertise graph input and client-tool capabilities.
 - `client_settings`: explicit public `ClientSettings` model class advertised by
-  model retrieval.
+  model listing and retrieval.
 - `server_tools`: allowlist of server-executed tool names, advertised as
   `lgos.server_tools`. A registered custom tool is selected with the Responses
   `custom` type and name; `web_search` uses its built-in type. The graph owns
@@ -363,7 +382,7 @@ request. Without
 combine them with server-derived identity, authorization, database clients, and
 other dependencies.
 
-The serialized descriptor appears only on model retrieval as
+The serialized descriptor appears on model listing and retrieval as
 `lgos.client_settings`, with `json_schema` and `defaults` fields. All client
 settings use the fixed `metadata.lgos_settings` key. Clients use the
 descriptor's validated `defaults` object as the baseline; `default` keywords

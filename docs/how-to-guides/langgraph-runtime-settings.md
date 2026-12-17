@@ -54,9 +54,8 @@ automatically.
 
 ## Client Discovery
 
-`GET /v1/models/{model}` includes
-`lgos.client_settings` when the graph has public settings. It
-contains:
+Each model of `GET /v1/models` includes `lgos.client_settings` when its graph has
+public settings. It contains:
 
 - `json_schema` for field names, types, choices, and UI labels.
 - `defaults` used when the client sends no changes.

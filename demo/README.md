@@ -48,50 +48,31 @@ and Bifrost are both first-class UI gateways. LiteLLM's image is configured in
 `DEMO_OPENWEBUI_FILES_PROVIDER` to that gateway's Files provider, `litellm_proxy`
 or `lgos-files`. Neither UI connects to an upstream container directly. Responses and Files use each
 gateway's normal OpenAI routes, and MCP uses the same gateway root and client
-credential. Metadata comes from LiteLLM's native
-`/model/info` or Bifrost's native `/v1/models` attributes, populated by the
-demo's declarative sync jobs.
+credential. Both UIs read each graph's metadata through the gateway.
 
 LiteLLM uses the public `ghcr.io/ilkersigirci/homeserver-litellm` image by
 default. Configurable defaults live in `demo/.env.example`, not in task-runner or
 Compose fallbacks. Set
 `DEMO_LITELLM_IMAGE` in `demo/.env` to another compatible image if needed.
 
-`COMPOSE_PROFILES=${OPENAI_GATEWAY_TYPE}` in `demo/.env.example` starts the selected
-bundled gateway through Docker Compose's native profiles. To reuse an existing
-LiteLLM gateway, keep `OPENAI_GATEWAY_TYPE=litellm` and
-`DEMO_OPENWEBUI_FILES_PROVIDER=litellm_proxy`, set `COMPOSE_PROFILES=` and
-`OPENAI_GATEWAY_BASE_URL` and `DEMO_GATEWAY_HOST_URL` to its HTTPS root (without
-`/v1`), and provide
-its shared key through `OPENAI_GATEWAY_API_KEY` and a dedicated non-admin key
-for the graph APIs through `DEMO_GRAPH_GATEWAY_API_KEY`. Chainlit can use that key with
-mock or SSO login, or enable [delegated OAuth](https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/docs/demo/chainlit.md#persistence-and-login).
-This mode starts no gateway container.
+`COMPOSE_PROFILES=${OPENAI_GATEWAY_TYPE},openwebui` in `demo/.env.example` starts the
+selected bundled gateway and Open WebUI through Docker Compose's native profiles.
+For a deployed LiteLLM and Open WebUI, use the `Shared:` settings in the
+**THIS STACK** block. See [shared services](https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/docs/demo/shared-services.md)
+for networking and personal stacks.
 
-The `just demo/compose [--dev] [--otel]` variants start the selected gateway
-first, then the LGOS services, including Chainlit, which assume it is running.
-They sync all graph catalogs into the gateway, then start Open WebUI and sync
-its Functions through the API. Bifrost's
-sync writes zero-priced graph rows and publishes complete LGOS metadata through
-its native catalog API. Run `just demo/sync-bifrost [--dev]` after graph
-metadata changes or a Bifrost restart. See
-[Bifrost catalog sync](../docs/demo/bifrost.md#declarative-model-metadata).
-For LiteLLM, run `just demo/sync-litellm` with a `--source-url` for every API in
-the shared `lgos/` namespace after all sources are healthy. Include independently
-deployed APIs in the same invocation. See [model sync](https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/docs/demo/litellm-sync.md)
-for usage and external administrator credentials.
-Make the demo backends reachable from the gateway.
-Configure its native Files provider separately. See the
-[external LiteLLM setup](https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/docs/demo/docker.md#demo-services)
-for networking, Files routing, and SSO ownership.
+The gateway configurations under `docker/configs/` route to both graph APIs, so
+graph changes need no gateway change. See the
+[proxy guide](https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/docs/how-to-guides/openai-proxies.md)
+to add LGOS to another LiteLLM or Bifrost.
 
 Current verification exposes narrower upstream normalization limitations.
 The bundled Bifrost's normalized `/openai/v1` route preserves the tested native
 Responses fields, file input, commentary `phase`, continuation, `store: false`,
-and upstream error `type` and `param`, but not LGOS model-detail extensions.
+and upstream error `type` and `param`.
 The bundled LiteLLM preserves native streaming and commentary, and records
-successful managed Responses requests in its spend logs, but rewrites standard
-error metadata. Direct LGOS remains the protocol reference. UI inference uses
+successful managed Responses requests in its spend logs, but rewrites the error
+`message` and `code`. Direct LGOS remains the protocol reference. UI inference uses
 LiteLLM's managed Responses route or Bifrost's native Responses route according
 to `OPENAI_GATEWAY_TYPE`.
 Run `just demo/test-bifrost --editable` and
@@ -107,7 +88,7 @@ in the background. Run
 `just demo/test-background-gateway --editable` and see the
 [background guide](../docs/how-to-guides/background-responses.md).
 
-Compose persists PostgreSQL, Bifrost, and Open WebUI state and the coding-agent
+Compose persists PostgreSQL and Open WebUI state, Bifrost logs, and the coding-agent
 workspace and Codex threads as ignored host bind mounts under `docker/volumes/`.
 Each service directory is tracked with a `.gitkeep`; runtime contents remain
 ignored. Services run as the configured
@@ -210,8 +191,9 @@ just demo/compose
 ```
 
 The command leaves a healthy stack running in the background. It starts the
-selected gateway, then the LGOS services, including Chainlit, syncs the graph
-catalogs into the gateway, then starts Open WebUI and syncs its Functions. The stack publishes the gateway on
+selected gateway, then the LGOS services and Chainlit. With the
+`openwebui` profile it also starts
+Open WebUI and installs its Functions. The stack publishes the gateway on
 port 3000, PostgreSQL on 3001, Chainlit on 3002, Open WebUI on 3003,
 `lgos-demo-api` on 3004, and the Files API on 3006. `OPENAI_GATEWAY_TYPE` selects
 the UI gateway.

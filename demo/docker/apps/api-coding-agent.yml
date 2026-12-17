@@ -41,6 +41,7 @@ services:
       LANGFUSE_BASE_URL: $LANGFUSE_BASE_URL
       LANGFUSE_PUBLIC_KEY: $LANGFUSE_PUBLIC_KEY
       LANGFUSE_SECRET_KEY: $LANGFUSE_SECRET_KEY
+      LANGFUSE_TRACING_ENVIRONMENT: $LANGFUSE_TRACING_ENVIRONMENT
       LGOS_ENABLE_LANGFUSE: $LGOS_ENABLE_LANGFUSE
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/v1/health', timeout=2)"]

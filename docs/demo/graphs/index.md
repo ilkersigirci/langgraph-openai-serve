@@ -49,7 +49,8 @@ do not persist a UI conversation.
 Most graph code is owned by the independent `demo/api` project:
 
 - `demo/api/src/lgos_demo_api/registry.py` registers graph names as OpenAI
-  model names for `lgos serve` and `lgos worker`.
+  model names for `lgos serve` and `lgos worker`, which serve the ones
+  `LGOS_ENABLED_GRAPHS` selects.
 - `demo/api/src/lgos_demo_api/graphs/` contains its graphs and adapters.
 - `demo/api-coding-agent/src/lgos_api_coding_agent/` owns the separately deployed coding-agent showcase, currently backed by Codex.
 

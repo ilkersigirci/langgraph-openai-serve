@@ -1,6 +1,4 @@
-from fastapi import APIRouter
-
-from langgraph_openai_serve.core.version import VERSION
+from fastapi import APIRouter, Request
 
 router = APIRouter()
 
@@ -11,6 +9,6 @@ def health_check() -> None:
 
 
 @router.get("/version")
-def version() -> dict[str, str]:
-    """Return API version."""
-    return {"version": VERSION}
+def version(request: Request) -> dict[str, str]:
+    """Return the serving application's version."""
+    return {"version": request.app.version}

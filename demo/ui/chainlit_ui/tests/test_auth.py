@@ -210,7 +210,7 @@ async def test_gateway_uses_its_static_key_without_a_user_session(
 
     def gateway(request: httpx2.Request) -> httpx2.Response:
         assert request.headers["Authorization"] == "Bearer static-key"
-        assert request.url.path == "/model/info"
+        assert request.url.path == "/v1/models"
         return httpx2.Response(200, json={"object": "list", "data": []})
 
     async with httpx2.AsyncClient(transport=httpx2.MockTransport(gateway)) as http:

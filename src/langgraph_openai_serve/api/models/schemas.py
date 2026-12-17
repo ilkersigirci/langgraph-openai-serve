@@ -15,7 +15,7 @@ class ModelClientSettings(BaseModel):
 
 
 class LangGraphModelExtension(BaseModel):
-    """LGOS model metadata; only model retrieval includes client settings."""
+    """LGOS model metadata, the same in the model list and on retrieval."""
 
     model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
 

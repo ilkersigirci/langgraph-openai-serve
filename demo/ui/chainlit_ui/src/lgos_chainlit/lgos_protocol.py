@@ -9,7 +9,7 @@ Authoritative LGOS sources:
 
 * Public protocol names:
   https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/src/langgraph_openai_serve/protocol.py
-* Model-detail extension schema:
+* Model extension schema:
   https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/src/langgraph_openai_serve/api/models/schemas.py
 * Graph feature values:
   https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/src/langgraph_openai_serve/graph/features.py
@@ -36,7 +36,6 @@ from pydantic import (
 logger = logging.getLogger(__name__)
 
 LGOS_EXTENSION_KEY = "lgos"
-LGOS_MODEL_OWNER = "langgraph-openai-serve"
 OPENAI_METADATA_VALUE_MAX_LENGTH = 512
 CONVERSATION_METADATA_KEY = "conversation_id"
 SETTINGS_METADATA_KEY = "lgos_settings"
@@ -67,7 +66,7 @@ def _settings_or_none(
 
 
 class LangGraphModelExtension(BaseModel):
-    """Forward-compatible LGOS extension returned by model retrieval."""
+    """Forward-compatible LGOS extension of a listed model."""
 
     model_config = ConfigDict(allow_inf_nan=False, extra="ignore")
 

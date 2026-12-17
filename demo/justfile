@@ -105,7 +105,7 @@ compose-config:
     for gateway in litellm bifrost; do
         export OPENAI_GATEWAY_TYPE="$gateway"
         # Compose ignores COMPOSE_PROFILES once any --profile flag is given.
-        options=(--env-file .env.example --profile "$gateway" --profile model-sync --profile background)
+        options=(--env-file .env.example --profile "$gateway" --profile openwebui --profile background)
         {{ compose_command }} "${options[@]}" config --quiet
         {{ compose_dev_command }} "${options[@]}" config --quiet
         {{ compose_command }} -f docker/compose/otel.yml "${options[@]}" config --quiet
@@ -216,7 +216,7 @@ test-background-gateway base_url='' model='' editable='false' *args:
     default_model="lgos/background-mock"
     DEMO_TEST_BACKGROUND_GATEWAY_TYPE="$OPENAI_GATEWAY_TYPE" DEMO_TEST_BACKGROUND_GATEWAY_BASE_URL="${1:-$default_url}" DEMO_TEST_BACKGROUND_GATEWAY_MODEL="${2:-$default_model}" {{ if editable == "true" { editable_api_run } else { api_run } }} pytest -m integration tests/integration/test_background_gateway.py "${@:4}"
 
-# Run LiteLLM managed-routing and native model-info integration tests.
+# Check the bundled LiteLLM routing and model metadata.
 [arg('DEMO_TEST_LITELLM_BASE_URL', long='base-url')]
 [arg('DEMO_TEST_DIRECT_BASE_URL', long='direct-url')]
 [arg('editable', long, value='true')]
@@ -247,21 +247,7 @@ reset-litellm-db:
 sync-openwebui *args:
     {{ openwebui_run }} lgos-openwebui-sync --url "$DEMO_OPENWEBUI_HOST_URL" --gateway-type "$OPENAI_GATEWAY_TYPE" --gateway-url "$OPENAI_GATEWAY_BASE_URL" --include-demo-functions "$@"
 
-# Reconcile every LGOS catalog in one LiteLLM namespace; add --dev for the checkout image.
-[arg('dev', long, value='true')]
-[group('docker dev')]
-[group('docker prod')]
-sync-litellm dev='false' *args:
-    {{ if dev == "true" { compose_dev_command } else { compose_command } }} run --rm --no-deps --pull never lgos-model-sync "${@:2}"
-
-# Publish every LGOS catalog to the running bundled Bifrost after graph changes.
-[arg('dev', long, value='true')]
-[group('docker dev')]
-[group('docker prod')]
-sync-bifrost dev='false':
-    {{ if dev == "true" { compose_dev_command } else { compose_command } }} run --rm --no-deps --pull never lgos-bifrost-sync
-
-# Start and synchronize the stack; add --dev, --otel, --sso, or --dev --chainlit-utils as needed.
+# Start the stack and install the Open WebUI Functions; add --dev, --otel, --sso, or --dev --chainlit-utils as needed.
 [arg('chainlit_utils', long='chainlit-utils', value='true')]
 [arg('dev', long, value='true')]
 [arg('otel', long, value='true')]
@@ -275,6 +261,7 @@ compose dev='false' otel='false' sso='false' chainlit_utils='false' *up_args:
     services="$("${compose[@]}" config --services)"
     gateway_service="$(sed -n -e '/^lgos-litellm$/p' -e '/^lgos-bifrost$/p' <<< "$services")"
     background_service="$(sed -n '/^lgos-background-worker$/p' <<< "$services")"
+    openwebui_service="$(sed -n '/^lgos-openwebui$/p' <<< "$services")"
     background_services=()
     if [[ -n "$background_service" ]]; then
         background_services+=("$background_service")
@@ -310,15 +297,12 @@ compose dev='false' otel='false' sso='false' chainlit_utils='false' *up_args:
     esac
     "${compose[@]}" up --wait "${up_args[@]}" lgos-postgres-mcp lgos-demo-api lgos-api-coding-agent lgos-files-api "${background_services[@]}"
 
-    if [[ "$OPENAI_GATEWAY_TYPE" == "litellm" ]]; then
-        "${compose[@]}" run --rm --no-deps --pull never lgos-model-sync --source-url http://lgos-demo-api:8000/v1 --source-url http://lgos-api-coding-agent:8000/v1
+    # A shared Open WebUI keeps the Functions its operator installed, which
+    # already list this stack's models.
+    if [[ -n "$openwebui_service" ]]; then
+        "${compose[@]}" up --wait --no-deps "${up_args[@]}" lgos-openwebui
+        just sync-openwebui
     fi
-    if [[ "$gateway_service" == "lgos-bifrost" ]]; then
-        "${compose[@]}" run --rm --no-deps --pull never lgos-bifrost-sync
-    fi
-
-    "${compose[@]}" up --wait --no-deps "${up_args[@]}" lgos-openwebui
-    just sync-openwebui
 
 # Stop and remove every demo stack variant.
 [group('docker dev')]

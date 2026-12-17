@@ -26,7 +26,8 @@ ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     UVICORN_HOST=0.0.0.0 \
     HATCHET_CLIENT_WORKER_HEALTHCHECK_ENABLED=true \
-    LGOS_REGISTRY={{ cookiecutter.project_slug }}.registry:create_registry
+    LGOS_REGISTRY={{ cookiecutter.project_slug }}.registry:create_registry \
+    LGOS_APP_PACKAGE={{ cookiecutter.project_name }}
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \

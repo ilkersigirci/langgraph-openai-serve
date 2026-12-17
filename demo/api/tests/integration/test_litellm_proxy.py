@@ -3,7 +3,7 @@ import os
 
 import httpx2
 import pytest
-from openai import AsyncOpenAI, AsyncStream, BadRequestError
+from openai import AsyncOpenAI, AsyncStream, AuthenticationError, NotFoundError
 from openai.types.responses import ResponseFunctionToolCall
 from tests.integration.files_gateway import assert_document_extraction_contract
 from tests.integration.mcp_gateway import assert_postgres_mcp_contract
@@ -72,16 +72,13 @@ async def test_litellm_chat_catalog_discovers_lgos_models() -> None:
     } <= model_groups
 
 
-async def test_litellm_model_info_requires_gateway_authentication() -> None:
+async def test_litellm_model_list_requires_gateway_authentication() -> None:
     assert LITELLM_BASE_URL is not None
-    async with httpx2.AsyncClient(
-        base_url=LITELLM_BASE_URL.removesuffix("/v1"),
-        timeout=10.0,
+    async with AsyncOpenAI(
+        base_url=LITELLM_BASE_URL, api_key="sk-unknown", max_retries=0, timeout=10.0
     ) as client:
-        response = await client.get("/model/info")
-
-    assert response.status_code == 401
-    assert response.json()["error"]["type"] == "auth_error"
+        with pytest.raises(AuthenticationError):
+            await client.models.list()
 
 
 @pytest.mark.parametrize("stream", [False, True])
@@ -123,19 +120,19 @@ async def test_litellm_ui_catalog_drives_managed_responses() -> None:
         max_retries=0,
         timeout=10.0,
     ) as client:
-        catalog = await client.get(
-            f"{LITELLM_BASE_URL.removesuffix('/v1')}/model/info",
-            cast_to=object,
-        )
-        model = next(
-            item
-            for item in catalog["data"]
-            if item["model_name"] == "lgos/custom-input-output-context"
-        )
-        extension = model["model_info"]["lgos"]
-        assert extension["description"]
+        extensions = {
+            model.id: (model.model_extra or {})["lgos"]
+            for model in (await client.models.list()).data
+            if model.id.startswith("lgos/")
+        }
+        assert {"lgos/simple-graph", "lgos/coding-agent"} <= extensions.keys()
+        assert all(extension["description"] for extension in extensions.values())
+        assert set(extensions["lgos/simple-graph"]["client_settings"]) == {
+            "defaults",
+            "json_schema",
+        }
         response = await client.responses.create(
-            model=model["model_name"],
+            model="lgos/custom-input-output-context",
             input="Use the catalog model through managed routing.",
             store=False,
             safety_identifier="gateway-user",
@@ -424,11 +421,6 @@ async def test_litellm_native_function_output_continuation(stream: bool) -> None
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="LiteLLM rewrites upstream OpenAI error metadata",
-)
 async def test_litellm_preserves_openai_errors() -> None:
     assert LITELLM_BASE_URL is not None
 
@@ -438,16 +430,11 @@ async def test_litellm_preserves_openai_errors() -> None:
         max_retries=0,
         timeout=10.0,
     ) as client:
-        with pytest.raises(BadRequestError) as exc_info:
+        with pytest.raises(NotFoundError) as exc_info:
             await client.responses.create(
                 model="lgos/missing-gateway-model",
                 input="Hi",
             )
 
-    assert exc_info.value.response.status_code == 400
     error = exc_info.value.response.json()["error"]
-    assert (error.get("type"), error.get("param"), error.get("code")) == (
-        "invalid_request_error",
-        "model",
-        None,
-    )
+    assert (error["type"], error["param"]) == ("invalid_request_error", "model")

@@ -144,7 +144,7 @@ continuation and cleanup rules, see
 
 Start the background services described in
 [Docker Compose](../docker.md#demo-services), including PostgreSQL, Hatchet, the
-API, and the background worker. After syncing the gateway model catalog, select
+API, and the background worker. Then select
 `background-interrupt` in [Chainlit](../chainlit.md) or
 [Open WebUI](../open-webui.md) and enable **Run in background**.
 

@@ -7,6 +7,7 @@ import pytest
 from fastapi import Request, status
 from fastapi.responses import JSONResponse
 from httpx2 import ASGITransport, AsyncClient
+from openai import NotFoundError
 
 from langgraph_openai_serve import GraphConfig, GraphRegistry
 from langgraph_openai_serve.server import ServerResources, create_app, runtime
@@ -150,6 +151,31 @@ async def test_extended_app_guards_the_openai_routes_beside_its_own() -> None:
     assert rejected.status_code == status.HTTP_401_UNAUTHORIZED
     assert {model["id"] for model in models.json()["data"]} == {"chat", "approval"}
     assert custom.json() == {"version": "1.0"}
+
+
+async def test_app_serves_only_the_enabled_graphs() -> None:
+    app = create_app(create_registry, settings=server_settings(ENABLED_GRAPHS=["chat"]))
+    async with started(app) as client:
+        models = await client.models.list()
+        assert [model.id for model in models.data] == ["chat"]
+        with pytest.raises(NotFoundError):
+            await client.responses.create(model="approval", input="Hi", store=False)
+
+
+@pytest.mark.parametrize(
+    ("enabled", "message"),
+    [
+        (["chat", "chta"], r"unknown graphs \['chta'\]"),
+        ([], "at least one graph"),
+    ],
+)
+async def test_unusable_graph_selection_stops_startup(
+    enabled: list[str], message: str
+) -> None:
+    app = create_app(create_registry, settings=server_settings(ENABLED_GRAPHS=enabled))
+    with pytest.raises(ValueError, match=message):
+        async with started(app):
+            pass
 
 
 async def test_restarted_app_serves_the_newly_opened_registry() -> None:

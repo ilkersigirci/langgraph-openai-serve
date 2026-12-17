@@ -440,7 +440,7 @@ async def test_background_response_uses_the_gateways_lifecycle_routes(
         True,
     )
     assert create["metadata"] == {"conversation_id": chainlit_context.session.thread_id}
-    create_request = fake_gateway.requests[1]
+    create_request = fake_gateway.requests[0]
     idempotency_key = (
         create_request.headers["Idempotency-Key"]
         if gateway_type == "bifrost"
@@ -454,7 +454,7 @@ async def test_background_response_uses_the_gateways_lifecycle_routes(
     }
     assert [
         (request.method, request.url.path, dict(request.url.params))
-        for request in fake_gateway.requests[2:]
+        for request in fake_gateway.requests[1:]
     ] == [
         ("GET", f"{responses_path}/resp_bg", lifecycle_query),
         ("GET", f"{responses_path}/resp_bg", resume_query),
@@ -589,7 +589,7 @@ async def test_background_response_streams_commentary_and_its_answer(
         True,
     )
     # A stream that reaches its terminal event needs no retrieve.
-    assert [request.method for request in fake_gateway.requests[1:]] == ["POST"]
+    assert [request.method for request in fake_gateway.requests] == ["POST"]
     assert [task["title"] for task in task_lists[-1]["tasks"]] == [
         "Background response in progress",
         "Searching the web",

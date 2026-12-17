@@ -54,12 +54,11 @@ async def test_direct_files_preserve_content() -> None:
 
 async def test_direct_model_catalog_preserves_lgos_metadata() -> None:
     async with _graph_client() as client:
-        models = await client.models.list()
-        model = await client.models.retrieve("simple-graph")
+        models = {model.id: model for model in (await client.models.list()).data}
 
-    assert any(item.id == "simple-graph" for item in models.data)
-    extension = (model.model_extra or {})["lgos"]
-    assert isinstance(extension["description"], str)
+    extension = (models["simple-graph"].model_extra or {})["lgos"]
+    assert extension["description"]
+    assert extension["client_settings"]["defaults"]
 
 
 async def test_direct_responses_preserve_file_input() -> None:

@@ -2,7 +2,12 @@ import json
 import os
 
 import pytest
-from openai import AsyncOpenAI, BadRequestError
+from openai import (
+    AsyncOpenAI,
+    AuthenticationError,
+    BadRequestError,
+    PermissionDeniedError,
+)
 from openai.types.responses import ResponseFunctionToolCall
 from tests.integration.files_gateway import assert_document_extraction_contract
 from tests.integration.mcp_gateway import assert_postgres_mcp_contract
@@ -19,15 +24,6 @@ pytestmark = [
     ),
 ]
 
-# The graph providers leave Bifrost's `model_retrieve` disabled. Enabled, this
-# route returns only standard fields, and the coding-agent routing rule rewrites
-# that graph's ID to coding-agent/coding-agent.
-BIFROST_MODEL_METADATA_XFAIL = pytest.mark.xfail(
-    strict=True,
-    raises=BadRequestError,
-    reason="Bifrost serves no LGOS model detail",
-)
-
 
 async def test_bifrost_native_mcp_is_authenticated_and_exposes_fixed_reports() -> None:
     assert BIFROST_CATALOG_BASE_URL is not None
@@ -39,8 +35,49 @@ async def test_bifrost_native_mcp_is_authenticated_and_exposes_fixed_reports() -
     )
 
 
-async def test_bifrost_catalog_and_files_preserve_lgos() -> None:
-    assert BIFROST_BASE_URL is not None
+async def test_bifrost_passthrough_relays_only_the_apis_model_lists() -> None:
+    assert BIFROST_CATALOG_BASE_URL is not None
+    passthrough = (
+        f"{BIFROST_CATALOG_BASE_URL.removesuffix('/v1')}/openai_passthrough/v1"
+    )
+
+    async with AsyncOpenAI(
+        base_url=BIFROST_CATALOG_BASE_URL,
+        api_key=BIFROST_API_KEY,
+        max_retries=0,
+        timeout=10.0,
+    ) as catalog:
+        listed = {
+            model.id: (model.model_extra or {}).get("alias", model.id)
+            for model in (await catalog.models.list()).data
+            if model.id.startswith("lgos/")
+        }
+        assert listed["lgos/simple-graph"] == "lgos/simple-graph"
+        # An alias names the provider and graph it stands for.
+        assert listed["lgos/coding-agent"] == "coding-agent/coding-agent"
+        relayed = catalog.with_options(base_url=passthrough)
+        extensions = {
+            f"{provider}/{model.id}": (model.model_extra or {})["lgos"]
+            for provider in ("lgos", "coding-agent")
+            for model in (
+                await relayed.models.list(extra_headers={"x-model-provider": provider})
+            ).data
+        }
+        assert set(listed.values()) <= extensions.keys()
+        assert all(extension["description"] for extension in extensions.values())
+        assert set(extensions["lgos/simple-graph"]["client_settings"]) == {
+            "defaults",
+            "json_schema",
+        }
+
+        direct = relayed.with_options(default_headers={"x-model-provider": "lgos"})
+        with pytest.raises(PermissionDeniedError):
+            await direct.responses.create(model="simple-graph", input="Hi")
+        with pytest.raises(AuthenticationError):
+            await direct.with_options(api_key="sk-bf-unknown").models.list()
+
+
+async def test_bifrost_files_preserve_content() -> None:
     assert BIFROST_CATALOG_BASE_URL is not None
 
     async with AsyncOpenAI(
@@ -49,25 +86,6 @@ async def test_bifrost_catalog_and_files_preserve_lgos() -> None:
         max_retries=0,
         timeout=10.0,
     ) as catalog:
-        catalog_models = await catalog.models.list()
-        models = {
-            model.id: model
-            for model in catalog_models.data
-            if model.id.startswith("lgos/")
-        }
-        assert "lgos/coding-agent" in models
-        coding_attributes = (models["lgos/coding-agent"].model_extra or {})[
-            "additional_attributes"
-        ]
-        assert json.loads(coding_attributes["lgos"])["description"]
-        # The catalog sync publishes the complete detail extension, which
-        # the normalized /openai/v1 model routes omit.
-        attributes = (models["lgos/simple-graph"].model_extra or {})[
-            "additional_attributes"
-        ]
-        extension = json.loads(attributes["lgos"])
-        assert set(extension["client_settings"]) == {"defaults", "json_schema"}
-
         files_query = {"provider": "lgos-files"}
         uploaded = await catalog.files.create(
             file=("attachment.bin", b"demo attachment"),
@@ -143,24 +161,6 @@ async def test_bifrost_native_responses_preserve_file_input() -> None:
                 extra_query=files_query,
             )
             assert deleted.deleted is True
-
-
-@BIFROST_MODEL_METADATA_XFAIL
-async def test_bifrost_native_route_preserves_model_metadata() -> None:
-    assert BIFROST_BASE_URL is not None
-
-    async with AsyncOpenAI(
-        base_url=BIFROST_BASE_URL,
-        api_key=BIFROST_API_KEY,
-        max_retries=0,
-        timeout=10.0,
-    ) as client:
-        model = await client.models.retrieve("lgos/simple-graph")
-
-    model_extra = getattr(model, "model_extra", None)
-    assert isinstance(model_extra, dict)
-    extension = model_extra["lgos"]
-    assert set(extension["client_settings"]) == {"defaults", "json_schema"}
 
 
 async def test_bifrost_native_responses_preserve_standard_fields() -> None:
@@ -272,7 +272,8 @@ async def test_bifrost_native_function_output_continuation() -> None:
     )
 
 
-async def test_bifrost_preserves_openai_errors() -> None:
+@pytest.mark.parametrize("graph", ["simple-graph", "server-tool"])
+async def test_bifrost_preserves_openai_errors(graph: str) -> None:
     assert BIFROST_BASE_URL is not None
 
     async with AsyncOpenAI(
@@ -283,9 +284,10 @@ async def test_bifrost_preserves_openai_errors() -> None:
     ) as client:
         with pytest.raises(BadRequestError) as exc_info:
             # Governance rejects unknown provider-qualified models itself, so
-            # request an LGOS validation error from a registered graph.
+            # request an LGOS validation error from a registered graph. This
+            # also verifies that custom tools reach LGOS as custom tools.
             await client.responses.create(
-                model="lgos/simple-graph",
+                model=f"lgos/{graph}",
                 input="Hi",
                 tools=[{"type": "custom", "name": "unknown_server_tool"}],
             )

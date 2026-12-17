@@ -66,13 +66,10 @@ settings](reference.md#opentelemetry-settings).
     just demo/compose
     ```
 
-    The command starts the gateway first, then the LGOS services, including
-    Chainlit and DBHub, which assume it is running. It syncs metadata into the
-    selected gateway, then starts Open WebUI and syncs its Functions through the
-    API. Services remain running in the
-    background. Compose owns [dependency order and
-    readiness](https://docs.docker.com/compose/how-tos/startup-order/); `just` only
-    sequences the repeatable sync jobs.
+    The command starts the gateway first, then the LGOS services, Chainlit,
+    and DBHub. With the `openwebui` profile, it then starts Open WebUI and
+    installs its Functions.
+    Services remain running in the background.
 
     Set `DEMO_IMAGE_TAG` in `demo/.env` to select one
     release tag for the published project-owned demo images. To add the published OTEL
@@ -133,8 +130,9 @@ settings](reference.md#opentelemetry-settings).
 ### SSO Overlay
 
 By default, Chainlit uses mock login, Open WebUI password login, and both send
-`OPENAI_GATEWAY_API_KEY` for every user. Add `--sso` to any `just demo/compose`
-command to switch the stack to OIDC:
+`OPENAI_GATEWAY_API_KEY` for every user. Select `OPENAI_GATEWAY_TYPE=litellm`
+and `DEMO_OPENWEBUI_FILES_PROVIDER=litellm_proxy` before adding `--sso`
+to enable OIDC. The bundled Bifrost uses a virtual key.
 
 ```bash
 just demo/compose --sso
@@ -151,10 +149,8 @@ The `docker/compose/sso.yml` overlay reads the SSO section of `demo/.env` and:
 - makes the bundled LiteLLM validate those RFC 9068 tokens with its native JWT
   auth and apply each user's models, budget, and spend. A user reaches the MCP
   servers marked `allow_all_keys` and those LiteLLM's Admin UI grants to them
-  or to a team they belong to; a proxy admin gets LiteLLM's admin view. Other
-  credentials, such as `OPENAI_GATEWAY_API_KEY`, `DEMO_GRAPH_GATEWAY_API_KEY`,
-  and the sync's master key, keep LiteLLM's native authentication. Bifrost
-  cannot validate the tokens, so `--sso` needs `OPENAI_GATEWAY_TYPE=litellm`;
+  or to a team they belong to. A proxy admin gets LiteLLM's admin view.
+  LiteLLM continues to accept API keys for graph requests.
 - signs users in to LiteLLM's Admin UI through the same provider and as the
   same LiteLLM user. Only members of the provider's `admin` group become proxy
   admins and can open it; register `${DEMO_LITELLM_URL}/sso/callback` with
@@ -218,8 +214,8 @@ UI's settings.
     - `lgos-demo-api`: `http://localhost:3004/v1`
     - `lgos-api-coding-agent`: gateway access via `lgos/coding-agent`
 
-    For an independently deployed LiteLLM API, run the shared one-shot
-    [model-sync job](litellm-sync.md) after the deployment's health check.
+    To reach an independently deployed API through LiteLLM,
+    [add it to the gateway](../how-to-guides/openai-proxies.md#add-lgos-to-litellm).
 
 === "Background Worker"
 
@@ -228,7 +224,7 @@ UI's settings.
     alongside the selected gateway:
 
     ```dotenv
-    COMPOSE_PROFILES=${OPENAI_GATEWAY_TYPE},background
+    COMPOSE_PROFILES=${OPENAI_GATEWAY_TYPE},openwebui,background
     LGOS_BACKGROUND=hatchet
     HATCHET_CLIENT_TOKEN=...
     ```
@@ -268,30 +264,35 @@ UI's settings.
     ```
 
     The UIs use native `/openai/v1/responses`, normal `/v1` Files routing, the
-    aggregate `/mcp` endpoint, and native `/v1/models` metadata. Compose writes
-    zero-priced graph rows and synchronizes descriptions, features, and client
-    settings automatically. Use `--dev` to build this checkout. The named
+    aggregate `/mcp` endpoint, and the graphs'
+    [metadata](bifrost.md#model-metadata) through the model-list passthrough. Use
+    `--dev` to build this checkout. The named
     PostgreSQL Virtual MCP remains available at
     `http://localhost:3000/mcp/lgos-postgres`. See [Bifrost Gateway](bifrost.md)
     for endpoints, routing, and the shared SDK verification command.
 
 === "External LiteLLM"
 
-    Set these values in `demo/.env` to reuse an existing LiteLLM gateway:
+    Set the **THIS STACK** block of `demo/.env` for your environment.
+    Use your own stack name, a virtual key, and the Files service configured
+    on the gateway.
 
     ```dotenv
+    DEMO_ENVIRONMENT=alice
     OPENAI_GATEWAY_TYPE=litellm
     COMPOSE_PROFILES=
     OPENAI_GATEWAY_BASE_URL=https://litellm.example.com
-    DEMO_GATEWAY_HOST_URL=https://litellm.example.com
+    DEMO_GATEWAY_HOST_URL=${OPENAI_GATEWAY_BASE_URL}
     OPENAI_GATEWAY_API_KEY=TO_BE_FILLED
     DEMO_OPENWEBUI_FILES_PROVIDER=litellm_proxy
+    DEMO_API_FILES_BASE_URL=https://files.example.com/v1
+    DEMO_API_FILES_DOCKER_URL=${DEMO_API_FILES_BASE_URL}
     ```
 
     Use the gateway root without `/v1`. Both UIs share the gateway type, base
     URL, and `OPENAI_GATEWAY_API_KEY`, or send each user's token with the
     [SSO overlay](#sso-overlay). An external LiteLLM uses the same
-    Responses, Files, and catalog routes as bundled LiteLLM.
+    Responses, Files, and model routes as bundled LiteLLM.
 
     Both UIs derive their MCP endpoint from the same gateway root and use the
     same credential as Responses and Files. To use `mcp-postgres`, also adapt
@@ -306,16 +307,14 @@ UI's settings.
     expose DBHub only on a private address reachable by that gateway.
 
     `just demo/compose` (or the same command with `--dev`) starts
-    the demo APIs, Files service, Chainlit, and DBHub, syncs both
-    catalogs to the external LiteLLM, then starts Open WebUI and syncs its
-    Functions. An empty
-    `COMPOSE_PROFILES` disables both bundled gateways;
-    the template normally selects one through
-    `COMPOSE_PROFILES=${OPENAI_GATEWAY_TYPE}`. The external gateway and its
-    administrator credentials must be reachable by the
-    [model-sync job](litellm-sync.md).
+    the demo APIs, Files service, Chainlit, and DBHub. Empty `COMPOSE_PROFILES`
+    leaves both bundled gateways and Open WebUI off. Set it to `openwebui`
+    to start a local Open WebUI and install its Functions.
 
-    Enable LiteLLM's native database model storage. For Files, adapt the
+    Then have the demo API added to that gateway as `lgos/alice/*`; see
+    [shared services](shared-services.md) for the steps and access controls.
+
+    For Files, adapt the
     `files_settings` in [`docker/configs/litellm/config.yaml`](https://github.com/ilkersigirci/langgraph-openai-serve/blob/main/demo/docker/configs/litellm/config.yaml)
     to the shared Files service.
 
@@ -336,24 +335,22 @@ UI's settings.
     ```
 
     Create the network by starting the demo backends first, for example with
-    `just demo/up lgos-demo-api`,
-    `just demo/up lgos-api-coding-agent`, and
+    `just demo/up lgos-demo-api` and
     `just demo/up lgos-files-api` in separate terminals, then
     `just demo/up lgos-postgres-mcp --wait`.
-    The existing gateway can then resolve `lgos-demo-api`, `lgos-api-coding-agent`,
-    `lgos-files-api`, and `lgos-postgres-mcp` using the bundled sync, Files, and
-    MCP configuration examples. For another host,
+    Use `http://lgos-demo-api:8000/v1` as the API base in LiteLLM on that
+    network. The gateway can also resolve `lgos-files-api` and
+    `lgos-postgres-mcp` for Files and MCP. For another host,
     replace those upstream URLs with addresses reachable from that gateway.
 
     The external deployment continues to own its database, TLS, credentials,
     and Admin UI SSO. The selected credentials must allow the LGOS models, the
     `DEMO_API_OPENAI_*` model IDs the graphs call, Files operations, the
-    configured MCP tools, and native `/model/info`. Chainlit can
+    configured MCP tools, and the model list. Chainlit can
     enable [delegated OAuth](chainlit.md#persistence-and-login); it then sends
     each user's token instead of the shared static key, MCP included.
     If the gateway already configures `litellm_proxy` Files,
-    reconcile that provider with the demo's shared Files namespace. Then run
-    the [LiteLLM SDK checks](#demo-services) against the external URL.
+    reconcile that provider with the demo's shared Files namespace.
 
 === "LiteLLM"
 
@@ -361,10 +358,11 @@ UI's settings.
     just demo/up lgos-litellm
     ```
 
-    LiteLLM is one of the two first-class UI entry points. After startup,
-    [sync all graph catalogs](litellm-sync.md#usage). The UIs use:
+    Its configuration
+    [routes to both APIs](../how-to-guides/openai-proxies.md#add-lgos-to-litellm).
+    The UIs use:
 
-    - model metadata: `http://localhost:3000/model/info`
+    - model list and metadata: `http://localhost:3000/v1/models`
     - managed Files: `http://localhost:3000/v1`
     - managed routing: `http://localhost:3000/v1`
     - native MCP: `http://localhost:3000/mcp`
@@ -377,8 +375,8 @@ UI's settings.
     LiteLLM. See [Chainlit OAuth](chainlit.md#persistence-and-login).
 
     Chainlit and Open WebUI send Responses and Files to managed routing and
-    read descriptions, capabilities, and settings from `model_info.lgos`.
-    Each graph uses LiteLLM's `model_name` unchanged for inference. The proxy retains
+    read descriptions, capabilities, and settings from each model's `lgos` field.
+    Each graph uses LiteLLM's model name unchanged for inference. The proxy retains
     normal model routing while each API remains the source of its descriptions
     and LGOS capability metadata and the Files service remains the owner of
     file bytes.
@@ -394,8 +392,8 @@ UI's settings.
     in by connecting to `/mcp`; the graph API receives only ordinary OpenAI
     function definitions and results.
 
-    The managed-routing surface uses concrete database-backed models
-    and LiteLLM's native
+    The managed-routing surface uses one wildcard model for the demo API, one
+    model for the coding agent, and LiteLLM's native
     [Responses endpoint](https://docs.litellm.ai/docs/response_api). Select an
     API with a provider-qualified model, such as
     `lgos/custom-input-output-context`. The shared demo PostgreSQL service
@@ -404,15 +402,11 @@ UI's settings.
     standard `files_settings` route uses `provider=litellm_proxy` to isolate
     upload, retrieval, content, and deletion from the graph deployments.
 
-    The LGOS-owned sync reads each API's model list and detail, then registers
-    routing and `model_info.lgos` through LiteLLM's native management API.
-    New deployments set `model_info.supports_native_streaming: true`.
     The default public
     [`homeserver-litellm` image](https://github.com/ilkersigirci/homeserver-docker/pkgs/container/homeserver-litellm)
-    preserves native Responses streaming and background
-    lifecycles. Compose
-    reads its tag and digest from `DEMO_LITELLM_IMAGE` in `demo/.env`. Normal
-    demo commands use this image without a local build or an image override.
+    preserves native Responses streaming, background lifecycles, and the
+    graphs' metadata. Compose
+    reads its tag and digest from `DEMO_LITELLM_IMAGE` in `demo/.env`.
 
     To use another compatible image, set `DEMO_LITELLM_IMAGE` in `demo/.env`
     or supply it on the command line:
@@ -424,20 +418,20 @@ UI's settings.
 
     Keep the override set for subsequent Compose commands. To restore the
     default, copy the image value from `demo/.env.example`. An alternative image
-    must preserve native Responses streaming and background IDs, authenticated
-    `/model/info` with custom metadata, managed Files routing, and the Admin UI
-    migration runtime.
+    must preserve native Responses streaming and background IDs, the `lgos` field
+    of each `/v1/models` entry, managed Files routing, and the Admin UI migration
+    runtime.
 
-    Managed routing also passes the tested Files lifecycle, file-ID input, and
-    function continuation, while its rewritten standard error metadata remains
-    a strict expected failure. The bundled image records successful managed
+    Managed routing also passes the tested Files lifecycle, file-ID input,
+    function continuation, and upstream error `type` and `param`; LiteLLM
+    rewrites the error `message` and `code`. The bundled image records successful managed
     Responses requests in LiteLLM's spend logs, including streaming requests.
     Token and spend values reflect usage and pricing supplied for the selected
     graph model.
 
     With the service healthy, run the focused OpenAI SDK check from the
-    repository root. It tests managed routing, the catalog-to-inference
-    flow, and native streaming fidelity against the direct LGOS test endpoints:
+    repository root. It tests managed routing, model metadata, and
+    native streaming fidelity against the direct LGOS test endpoints:
 
     ```bash
     just demo/test-litellm --editable
@@ -477,7 +471,7 @@ UI's settings.
     [Open WebUI file input](open-webui.md#file-input).
 
 PostgreSQL is published on `localhost:3001`. LangGraph persistence, Bifrost
-state, Open WebUI state—including its uploads with their extracted text—and the
+logs, Open WebUI state—including its uploads with their extracted text—and the
 coding-agent workspace and Codex threads use host bind mounts under
 `demo/docker/volumes/`; the Compose model declares no named volumes. Every
 service runs as `PUID:PGID` with a read-only root filesystem, dropped
