@@ -19,7 +19,7 @@ from langchain_core.messages import BaseMessage, UsageMetadata
 from langchain_core.messages.ai import add_usage
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.types import Command, Interrupt
+from langgraph.types import Interrupt
 from opentelemetry.trace import Span
 
 from langgraph_openai_serve.core.errors import GraphError, InvalidRequestError
@@ -126,15 +126,6 @@ class GraphRun:
         if self.interrupt is None:
             msg = "Graphs using interrupt() must declare GraphFeature.INTERRUPTS."
             raise GraphError(msg)
-        # LangGraph gives every interrupt() in a single node invocation the same
-        # ID. Reusing an answered call ID would let a stale answer resume the run.
-        if (
-            isinstance(self.inputs, Command)
-            and isinstance(self.inputs.resume, dict)
-            and any(item.id in self.inputs.resume for item in interrupts)
-        ):
-            msg = "A graph node may call interrupt() only once per invocation."
-            raise GraphError(msg)
         batch = LangGraphInterruptBatch(self.interrupt.run_id, interrupts)
         self._delete_checkpoint = False
         return batch
@@ -191,7 +182,7 @@ class GraphRun:
         return total
 
 
-async def prepare_run(  # ruff: ignore[too-many-arguments] - Background runs choose their run_id before execution.
+async def prepare_run(  # ruff: ignore[too-many-parameters] - Background runs choose their run_id before execution.
     request: GraphRequest,
     messages: list[BaseMessage],
     graph_registry: GraphRegistry,

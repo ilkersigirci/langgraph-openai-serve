@@ -416,7 +416,7 @@ def bundled_generic(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
     source = bundle_function(Path(generic_pipe.__file__).parent)
     module = ModuleType("bundled_generic")
     monkeypatch.setitem(sys.modules, module.__name__, module)
-    exec(compile(source, "<generic>", "exec"), module.__dict__)  # ruff: ignore[exec-builtin] - Execute the repository-owned bundle to test deployed behavior.
+    exec(compile(source, "<generic>", "exec"), module.__dict__)  # ruff: ignore[exec] - Execute the repository-owned bundle to test deployed behavior.
     return module
 
 

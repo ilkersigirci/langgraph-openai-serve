@@ -761,11 +761,10 @@ request, duplicate a result, or synthesize a call ID. Streaming clients persist
 the terminal Response ID and completed function-call items instead of reconstructing
 them from argument deltas.
 
-Each node invocation may call `interrupt()` once. To collect another answer,
-finish the node and route to another node invocation, including by looping through
-an edge. Parallel nodes may each interrupt once. LGOS rejects a node that reaches
-a second `interrupt()` after it resumes, matching LangGraph's recommended
-[human-input validation pattern](https://docs.langchain.com/oss/python/langgraph/interrupts#validating-human-input).
+A node that calls `interrupt()` again after a resume pauses again: the client
+receives a new paused Response with a new call ID, and an answer to the earlier
+pause is rejected. See
+[several questions in one node](langgraph-integration.md#runner-behavior).
 
 The UI owns persistence of the paused Response ID and exact calls. It must store
 them before soliciting input so a reconnect can reproduce the same resume request.

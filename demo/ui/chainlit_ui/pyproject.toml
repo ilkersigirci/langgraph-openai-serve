@@ -6,20 +6,20 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11,<3.14"
 dependencies = [
-    "boto3>=1.43.75,<2",
-    "chainlit>=2.12.0,<3",
-    "chainlit-utils[audio,sso]>=0.2.17,<0.3",
-    "cryptography>=49,<50",
-    "emoji>=2,<3",
+    "boto3>=1.43.75",
+    "chainlit>=2.12.0",
+    "chainlit-utils[audio,sso]>=0.2.17",
+    "cryptography>=51",
+    "emoji>=2",
     "fastapi[standard]>=0.142.2",
-    "openai>=3.14.1,<4",
-    "opentelemetry-distro>=0.66b0,<0.67",
-    "opentelemetry-exporter-otlp-proto-grpc>=1.45.0,<2",
-    "opentelemetry-instrumentation-httpx>=0.66b0,<0.67",
-    "plotly>=6,<7",
-    "pydantic>=2.11,<3",
+    "openai>=3.14.1",
+    "opentelemetry-distro>=0.67b2",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.45.0",
+    "opentelemetry-instrumentation-httpx>=0.67b2",
+    "plotly>=7",
+    "pydantic>=2.11",
     "pydantic-settings>=2.9.0",
-    "requests>=2.32,<3", # Chainlit imports Traceloop, which imports requests without declaring it.
+    "requests>=2.32", # Chainlit imports Traceloop, which imports requests without declaring it.
 ]
 
 [project.scripts]
@@ -27,12 +27,12 @@ lgos-chainlit = "lgos_chainlit.main:run"
 
 [dependency-groups]
 dev = [
-    "ruff>=0.16.10",
-    "ty>=0.0.84",
+    "ruff>=0.17.7",
+    "ty>=1.5.0",
 ]
 test = [
-    "anyio>=4.14,<5",
-    "httpx2>=2.13,<3",
+    "anyio>=4.14",
+    "httpx2>=2.13",
     "pytest>=8.3.3",
     "pytest-env>=1.6.0",
     "pytest-xdist>=3.6.1",

@@ -1,6 +1,6 @@
 """Convert Chat Completions messages into LangChain messages."""
 
-from typing import Any, cast
+from typing import Any
 
 from langchain_core.messages import (
     AIMessage,
@@ -29,10 +29,7 @@ def _langchain_content(
         return ""
     if isinstance(content, str):
         return content
-    return cast(
-        "list[str | dict[Any, Any]]",
-        [part.model_dump(mode="json") for part in content],
-    )
+    return [part.model_dump(mode="json") for part in content]
 
 
 def convert_to_lc_messages(

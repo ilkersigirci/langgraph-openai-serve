@@ -299,9 +299,8 @@ The graph must be compiled with an asynchronous checkpointer that implements
 `aget_tuple()`, `aput()`, `aput_writes()`, and `adelete_thread()`.
 LGOS generates a UUID for every new interrupt run. The opaque OpenAI tool-call
 ID carries the native LangGraph interrupt ID needed for a resume; the paused
-Response ID locates the operation. Call `interrupt()` at most once per node
-invocation; route to another node invocation when the graph needs another
-human turn.
+Response ID locates the operation. Each `interrupt()` call is a separate pause,
+and LangGraph reruns the node from its start after every answer.
 
 !!! warning "Choose coordination and storage together"
 

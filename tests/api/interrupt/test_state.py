@@ -12,6 +12,8 @@ from .support import (
     MODEL,
     MULTI_TURN_MODEL,
     NESTED_MULTI_TURN_MODEL,
+    NESTED_ONE_NODE_MULTI_TURN_MODEL,
+    ONE_NODE_MULTI_TURN_MODEL,
     assert_interrupt_arguments,
     assert_no_checkpoints,
     create_response,
@@ -60,8 +62,16 @@ async def test_fabricated_interrupt_id_cannot_resume_pending_state(
     assert exc_info.value.status_code == HTTPStatus.CONFLICT
 
 
-@pytest.mark.parametrize("model", [MULTI_TURN_MODEL, NESTED_MULTI_TURN_MODEL])
-async def test_native_interrupt_ids_reject_stale_answers_across_nodes(
+@pytest.mark.parametrize(
+    "model",
+    [
+        MULTI_TURN_MODEL,
+        NESTED_MULTI_TURN_MODEL,
+        ONE_NODE_MULTI_TURN_MODEL,
+        NESTED_ONE_NODE_MULTI_TURN_MODEL,
+    ],
+)
+async def test_native_interrupt_ids_reject_stale_answers(
     openai_client: AsyncOpenAI,
     model: str,
 ) -> None:

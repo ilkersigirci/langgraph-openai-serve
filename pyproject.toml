@@ -35,13 +35,13 @@ classifiers = [
 ]
 
 dependencies = [
-    "anyio>=4.14,<5",
+    "anyio>=4.14",
     "click>=8.1", # NOTE: `lgos` passes `params` to `click.command`, added in 8.1.
     "fastapi>=0.121.0",
-    "langgraph>=1.2.6,<2.0.0",
-    "openai>=3.20.0,<4.0.0",
-    "opentelemetry-api>=1.35.0,<2", # NOTE: Graph runs report through the API only; without an SDK it records nothing.
-    "pydantic>=2.11,<3",
+    "langgraph>=1.2.20",
+    "openai>=3.50.0",
+    "opentelemetry-api>=1.35.0", # NOTE: Graph runs report through the API only; without an SDK it records nothing.
+    "pydantic>=2.11",
     "pydantic-settings>=2.9.0",
     "scalar-fastapi>=1.14.1",
     "uvicorn>=0.51.0",
@@ -49,30 +49,30 @@ dependencies = [
 
 [project.optional-dependencies]
 hatchet = [
-    "hatchet-sdk>=1.44.0,<2",
+    "hatchet-sdk>=2.1.1",
 ]
 postgres = [
-    "langgraph-checkpoint-postgres>=3.1.0,<4",
-    "psycopg>=3.3.4,<4",
-    "psycopg-pool>=3.3.0,<4",
+    "langgraph-checkpoint-postgres>=3.1.0",
+    "psycopg>=3.3.4",
+    "psycopg-pool>=3.3.0",
 ]
 tracing = [
-    "langfuse>=5.0.1,<6.0.0",
-    "opentelemetry-sdk>=1.35.0,<2", # NOTE: Langfuse gets a tracer provider of its own.
+    "langfuse>=5.0.1",
+    "opentelemetry-sdk>=1.35.0", # NOTE: Langfuse gets a tracer provider of its own.
 ]
 # The `lgos` command: every integration, JSON logging, and OpenTelemetry export.
 server = [
     "langgraph_openai_serve[hatchet,postgres,tracing]",
     "fastapi>=0.142.2", # Native FastAPI telemetry that the server configures.
-    "hatchet-sdk[otel]>=1.44.0,<2",
-    "opentelemetry-distro>=0.66b0,<0.67",
-    "opentelemetry-exporter-otlp-proto-grpc>=1.45.0,<2",
-    "opentelemetry-instrumentation-httpx>=0.66b0,<0.67",
-    "opentelemetry-instrumentation-logging>=0.66b0,<0.67",
-    "opentelemetry-instrumentation-psycopg>=0.66b0,<0.67",
-    "psycopg[binary]>=3.3.4,<4", # Container images need the bundled libpq.
+    "hatchet-sdk[otel]>=2.1.1",
+    "opentelemetry-distro>=0.67b2",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.45.0",
+    "opentelemetry-instrumentation-httpx>=0.67b2",
+    "opentelemetry-instrumentation-logging>=0.67b2",
+    "opentelemetry-instrumentation-psycopg>=0.67b2",
+    "psycopg[binary]>=3.3.4", # Container images need the bundled libpq.
     "python-dotenv>=0.21.0", # NOTE: Uvicorn's --env-file needs it, but only uvicorn[standard] installs it.
-    "structlog>=26.1.0,<27",
+    "structlog>=26.1.0",
 ]
 
 [project.scripts]
@@ -82,8 +82,8 @@ lgos = "langgraph_openai_serve.cli:main"
 dev = [
     "ipykernel>=6.29.5",
     "prek>=0.3.11",
-    "ruff>=0.16.10",
-    "ty>=0.0.84",
+    "ruff>=0.17.7",
+    "ty>=1.5.0",
 ]
 doc = [
     # Zensical uses its mike fork as the versioning bridge until native support:
@@ -93,15 +93,15 @@ doc = [
     "zensical>=0.0.11",
 ]
 test = [
-    "anyio>=4.14,<5",
-    "httpx2>=2.13,<3",
+    "anyio>=4.14",
+    "httpx2>=2.13",
     "pytest-cov>=5.0.0",
     "pytest-xdist>=3.6.1",
     "pytest>=9.0.2",
-    "langgraph-checkpoint-sqlite>=3.1.0,<4",
+    "langgraph-checkpoint-sqlite>=3.1.0",
     "langgraph_openai_serve[server]",
     "pytest-env>=1.6.0",
-    "opentelemetry-sdk>=1.35.0,<2",
+    "opentelemetry-sdk>=1.35.0",
 ]
 [tool.uv]
 default-groups = ["dev", "doc", "test"]
@@ -147,7 +147,7 @@ select = [
     "B",  # flake8-bugbear
     "BLE", # flake8-blind-except
     "C",  # flake8-comprehensions
-    "C9",  # mccabe
+    "C90",  # mccabe
     "D",   # pydocstyle
     "DOC", # pydoclint
     "DTZ", # flake8-datetimez
@@ -188,7 +188,7 @@ select = [
     "SIM", # simplify
     "SLF", # flake8-self
     "SLOT", # flake8-slots
-    "suspicious-eval-usage", # eval
+    "eval", # eval
     "T10", # flake8-debugger
     "T20", # flake8-print
     "TC", # flake8-type-checking
@@ -204,12 +204,12 @@ select = [
 # numeric codes for better readability.
 ignore = [
     "any-type",
-    "docstring-missing-exception",
-    "docstring-missing-returns",
+    "undocumented-raised-exception",
+    "missing-docstring-returns-section",
     "import-outside-top-level",
-    "incorrect-blank-line-before-class",
+    "incorrect-blank-line-before-class-docstring",
     "line-too-long",
-    "multi-line-summary-first-line",
+    "multiline-docstring-summary-on-separate-line",
     "undocumented-public-init",
     "undocumented-public-module",
     "undocumented-public-package",
@@ -232,23 +232,23 @@ unfixable = [
     "unused-import",
 ]
 "src/langgraph_openai_serve/core/settings.py" = [
-    "boolean-type-hint-positional-argument",
+    "boolean-annotated-positional-parameter",
 ]
 "tests/*" = [
     "ANN",
     "D",
     "FBT",
     "assert",
-    "hardcoded-password-default",
-    "hardcoded-password-func-arg",
+    "hardcoded-password-parameter-default",
+    "hardcoded-password-argument",
     "hardcoded-password-string",
     "implicit-namespace-package",
-    "no-self-use",
+    "unused-self",
     "private-member-access",
     "unused-async",
-    "unused-function-argument",
-    "unused-lambda-argument",
-    "unused-method-argument",
+    "unused-function-parameter",
+    "unused-lambda-parameter",
+    "unused-method-parameter",
 ]
 
 [tool.ruff.lint.mccabe]

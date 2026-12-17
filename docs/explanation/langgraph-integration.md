@@ -164,13 +164,14 @@ all workers. See
 [PostgreSQL Coordination](../reference.md#postgresql-coordination) for the
 production adapter.
 
-!!! warning "Call interrupt once per node invocation"
+!!! note "Several questions in one node"
 
-    LGOS uses LangGraph's native interrupt IDs as continuation identity. A node
-    invocation must therefore call `interrupt()` at most once. Put another human
-    turn in a later node invocation and route with an edge. Parallel nodes may
-    each interrupt once. This follows LangGraph's recommended
-    [human-input validation pattern](https://docs.langchain.com/oss/python/langgraph/interrupts#validating-human-input).
+    LGOS uses LangGraph's native interrupt IDs as continuation identity. Every
+    `interrupt()` call has its own ID, so a node may ask several questions, one
+    pause at a time. LangGraph reruns the node from its start after each answer:
+    keep the calls in the same order, and make any work before them safe to
+    repeat. See LangGraph's
+    [rules of interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts#rules-of-interrupts).
 
 ### Paused Runs Across Deployments
 

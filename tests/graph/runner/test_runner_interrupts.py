@@ -31,15 +31,12 @@ from langgraph_openai_serve.graph.interrupt import (
     InMemoryRunCoordinator,
     InterruptResume,
     LangGraphInterruptBatch,
-    checkpoint_key,
 )
 from langgraph_openai_serve.graph.runner import run_langgraph, run_langgraph_stream
 from tests.graph.support.interrupt import (
     DEFAULT_INTERRUPT_PAYLOAD,
     make_interrupt_graph,
-    make_multiple_interrupts_in_one_node_graph,
     make_nested_multi_interrupt_graph,
-    make_nested_multiple_interrupts_in_one_node_graph,
     make_parallel_interrupt_graph,
     make_parallel_nested_interrupt_graph,
 )
@@ -343,85 +340,6 @@ async def test_stream_returns_nested_interrupts_from_root_values(
     assert {interrupt.value["question"] for interrupt in batch.interrupts} == (
         expected_questions
     )
-
-
-@pytest.mark.parametrize("stream", [False, True], ids=["collect", "stream"])
-@pytest.mark.parametrize(
-    "graph_factory",
-    [
-        pytest.param(
-            make_multiple_interrupts_in_one_node_graph,
-            id="root",
-        ),
-        pytest.param(
-            make_nested_multiple_interrupts_in_one_node_graph,
-            id="nested",
-        ),
-    ],
-)
-async def test_multiple_interrupts_in_one_node_are_rejected(
-    make_request,
-    sqlite_checkpointer: AsyncSqliteSaver,
-    graph_factory,
-    stream: bool,
-) -> None:
-    model = "multiple-interrupts-in-one-node"
-    registry = GraphRegistry(
-        graphs={
-            model: GraphConfig(
-                graph=graph_factory(sqlite_checkpointer),
-                description="DUMMY",
-                features={GraphFeature.INTERRUPTS},
-                request_to_input=lambda _request, _messages: {"answers": []},
-                output_to_message=lambda output: AIMessage(
-                    content=str(output["answers"])
-                ),
-            )
-        },
-        run_coordinator=InMemoryRunCoordinator(),
-    )
-    request = make_request(model)
-    paused = await run_langgraph(
-        request,
-        [HumanMessage(content="question")],
-        registry,
-    )
-    assert isinstance(paused, LangGraphInterruptBatch)
-    resume = InterruptResume(
-        run_id=paused.run_id,
-        values={paused.interrupts[0].id: "approve"},
-    )
-
-    async def resume_graph() -> None:
-        if stream:
-            _ = [
-                event
-                async for event in run_langgraph_stream(
-                    make_request(model),
-                    [],
-                    registry,
-                    resume=resume,
-                )
-            ]
-        else:
-            await run_langgraph(
-                make_request(model),
-                [],
-                registry,
-                resume=resume,
-            )
-
-    with pytest.raises(GraphError, match="only once per invocation"):
-        await resume_graph()
-
-    checkpoint_tuple = await sqlite_checkpointer.aget_tuple(
-        {
-            "configurable": {
-                "thread_id": checkpoint_key(model, paused.run_id),
-            }
-        }
-    )
-    assert checkpoint_tuple is None
 
 
 async def test_interrupt_resumes_after_checkpointer_and_graph_restart(

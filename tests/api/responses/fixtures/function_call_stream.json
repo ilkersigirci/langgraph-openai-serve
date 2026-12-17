@@ -3,6 +3,9 @@
     "response": {
       "id": "<response_0>",
       "access_programs": null,
+      "image": null,
+      "input_transformations": null,
+      "tool_usage": null,
       "created_at": "<created_at_0>",
       "error": null,
       "incomplete_details": null,
@@ -63,6 +66,9 @@
     "response": {
       "id": "<response_0>",
       "access_programs": null,
+      "image": null,
+      "input_transformations": null,
+      "tool_usage": null,
       "created_at": "<created_at_0>",
       "error": null,
       "incomplete_details": null,
@@ -169,6 +175,9 @@
     "response": {
       "id": "<response_0>",
       "access_programs": null,
+      "image": null,
+      "input_transformations": null,
+      "tool_usage": null,
       "created_at": "<created_at_0>",
       "error": null,
       "incomplete_details": null,

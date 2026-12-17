@@ -203,6 +203,8 @@ class ResponseWebSearchCallInput(_ResponsesRequestModel):
     action: ResponseWebSearchActionInput
     status: Literal["in_progress", "searching", "completed", "failed"]
     type: Literal["web_search_call"]
+    # SDK response objects include this nullable field when replayed as input.
+    results: None = None
 
 
 def _response_input_item_type(value: object) -> str | None:
@@ -332,5 +334,5 @@ class ResponseCreateRequest(_ResponsesRequestModel):
     # Accept OpenAI's values; the decoder allows `store=true` only for a
     # background Response and rejects conversation chaining.
     background: bool | None = False
-    conversation: JsonValue | None = None
+    conversation: JsonValue = None
     previous_response_id: str | None = None

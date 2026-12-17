@@ -45,7 +45,7 @@ class FakeGateway:
 
 def response(
     *output: ResponseOutputItem,
-    id: str = "resp_test",  # ruff: ignore[builtin-argument-shadowing] - The test double preserves the SDK keyword parameter.
+    id: str = "resp_test",  # ruff: ignore[builtin-parameter-shadowing] - The test double preserves the SDK keyword parameter.
     status: str = "completed",
     **fields: Any,
 ) -> Response:
@@ -68,7 +68,7 @@ def response(
 def message(
     text: str,
     *,
-    id: str = "msg_answer",  # ruff: ignore[builtin-argument-shadowing] - The test double preserves the SDK keyword parameter.
+    id: str = "msg_answer",  # ruff: ignore[builtin-parameter-shadowing] - The test double preserves the SDK keyword parameter.
     phase: str | None = "final_answer",
     annotations: Sequence[Annotation] = (),
 ) -> ResponseOutputMessage:

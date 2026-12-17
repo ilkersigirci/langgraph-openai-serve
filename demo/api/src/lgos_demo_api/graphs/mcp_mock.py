@@ -20,7 +20,7 @@ class MockToolCallingChatModel(FakeMessagesListChatModel):
 class MockMCPClient:
     """Minimal stand-in for an MCP client that discovers tools asynchronously."""
 
-    async def get_tools(self) -> list[BaseTool]:  # ruff: ignore[no-self-use] - Mirror the MCP client's instance method.
+    async def get_tools(self) -> list[BaseTool]:  # ruff: ignore[unused-self] - Mirror the MCP client's instance method.
         return [mock_weather_tool]
 
 

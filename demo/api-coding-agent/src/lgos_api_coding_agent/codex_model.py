@@ -100,11 +100,11 @@ class CodexChatModel(BaseChatModel):
     async def _astream(  # ruff: ignore[complex-structure, too-many-branches, too-many-statements] - Keep ordered SDK notification handling in one streaming state machine.
         self,
         messages: list[BaseMessage],
-        stop: list[str] | None = None,  # ruff: ignore[unused-method-argument] - Preserve the LangChain override signature.
-        run_manager: AsyncCallbackManagerForLLMRun | None = None,  # ruff: ignore[unused-method-argument] - Preserve the LangChain override signature.
+        stop: list[str] | None = None,  # ruff: ignore[unused-method-parameter] - Preserve the LangChain override signature.
+        run_manager: AsyncCallbackManagerForLLMRun | None = None,  # ruff: ignore[unused-method-parameter] - Preserve the LangChain override signature.
         *,
         thread_name: str | None = None,
-        **kwargs: object,  # ruff: ignore[unused-method-argument] - Preserve the LangChain override signature.
+        **kwargs: object,  # ruff: ignore[unused-method-parameter] - Preserve the LangChain override signature.
     ) -> AsyncIterator[ChatGenerationChunk]:
         transcript = conversation_prompt(messages)
         writer = get_stream_writer()

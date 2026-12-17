@@ -149,7 +149,7 @@ async def test_file_inputs_use_responses_and_preserve_provider_output(
     assert answer.response_metadata["status"] == status
     assert answer.usage_metadata["total_tokens"] == 5
     if outcome == "refusal":
-        assert answer.content_blocks[0]["value"]["refusal"] == "I cannot read that."
+        assert answer.content_blocks[0]["refusal"] == "I cannot read that."
     if outcome == "incomplete":
         assert answer.response_metadata["incomplete_details"] == {
             "reason": "max_output_tokens"

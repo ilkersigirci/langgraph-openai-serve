@@ -43,7 +43,7 @@ def _reject_unsupported_expiration(
 @router.post("", response_model_exclude_none=True)
 async def create_file(
     file: Annotated[UploadFile, File()],
-    purpose: Annotated[FilePurpose, Form()],  # ruff: ignore[unused-function-argument] - FastAPI validates it; user_data is the only purpose.
+    purpose: Annotated[FilePurpose, Form()],  # ruff: ignore[unused-function-parameter] - FastAPI validates it; user_data is the only purpose.
     files: Files,
     _expiration: Annotated[None, Depends(_reject_unsupported_expiration)],
 ) -> FileObject:

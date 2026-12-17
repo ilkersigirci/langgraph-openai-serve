@@ -11,10 +11,9 @@ from hatchet_sdk import (
     ClientConfig,
     Hatchet,
     IdempotencyCollisionError,
-    RunStatus,
-    V1TaskStatus,
+    TaskRunDetail,
+    WorkflowRunDetail,
 )
-from hatchet_sdk.clients.admin import TaskRunDetail, WorkflowRunDetail
 from tests.graph.support.message import make_message_graph
 
 from langgraph_openai_serve import (
@@ -66,7 +65,7 @@ class _Streams:
         self.metadata_errors = iter(metadata_errors)
         self.metadata_reads = 0
 
-    async def publish(
+    async def aio_publish(
         self, topic: str, message: str, batch_timeout: timedelta | None = None
     ) -> None:
         self.publish_attempts += 1
@@ -128,14 +127,14 @@ class _Runs:
 def _completed(response: dict[str, object]) -> WorkflowRunDetail:
     return WorkflowRunDetail(
         external_id=RUN_ID,
-        status=RunStatus.COMPLETED,
+        status="COMPLETED",
         input=JOB.model_dump(mode="json"),
         task_runs={
             "lgos-background-response": TaskRunDetail(
                 external_id=str(uuid.uuid4()),
                 readable_id="lgos-background-response",
                 output=response,
-                status=V1TaskStatus.COMPLETED,
+                status="COMPLETED",
             )
         },
         done=True,
@@ -341,7 +340,7 @@ class _Subscriptions:
         self.scripts = list(scripts)
         self.cursors: list[str | None] = []
 
-    async def subscribe(self, topic: str, cursor: str | None = None):
+    async def aio_subscribe(self, topic: str, cursor: str | None = None):
         assert topic == f"lgos-response-{RUN_ID}"
         self.cursors.append(cursor)
         script = self.scripts.pop(0)

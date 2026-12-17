@@ -171,7 +171,7 @@ def _validated(evaluator: EvaluatorFunction) -> EvaluatorFunction:
     async def evaluate(**kwargs: Any) -> list[Evaluation]:
         try:
             return await _checks(evaluator, **kwargs)
-        except Exception as error:  # ruff: ignore[blind-except] - Any evaluator error fails its case.
+        except Exception as error:  # ruff: ignore[catch-exception-or-base-exception] - Any evaluator error fails its case.
             return [
                 score(name, passed=False, comment=f"{type(error).__name__}: {error}")
             ]
@@ -214,7 +214,7 @@ class _Progress:
     def passed(
         self,
         *,
-        input: Any = None,  # ruff: ignore[builtin-argument-shadowing] - Langfuse passes the item input by this name.
+        input: Any = None,  # ruff: ignore[builtin-parameter-shadowing] - Langfuse passes the item input by this name.
         evaluations: list[Evaluation],
         **_kwargs: Any,
     ) -> Evaluation:
@@ -250,7 +250,7 @@ def _failure(result: ExperimentItemResult | None) -> str | None:
     return "; ".join(failed) or "unscored; see its trace or the log"
 
 
-def run(  # ruff: ignore[too-many-arguments] - Keyword-only parts of one experiment definition.
+def run(  # ruff: ignore[too-many-parameters] - Keyword-only parts of one experiment definition.
     context: RunnerContext,
     *,
     name: str,
@@ -363,7 +363,7 @@ def main(
         # `CallbackHandler` reuses it instead of warning about missing keys.
         client = Langfuse(
             public_key="local",
-            secret_key="local",  # ruff: ignore[hardcoded-password-func-arg] - A placeholder; tracing is off.
+            secret_key="local",  # ruff: ignore[hardcoded-password-argument] - A placeholder; tracing is off.
             tracing_enabled=False,
         )
         context = RunnerContext(client=client, data=list(items))

@@ -25,7 +25,7 @@ router = APIRouter(tags=["openai"])
 
 
 @router.post("/responses", response_model=Response)
-async def create_response(  # ruff: ignore[too-many-arguments, too-many-positional-arguments] - Explicit FastAPI dependencies.
+async def create_response(  # ruff: ignore[too-many-parameters, too-many-positional-parameters] - Explicit FastAPI dependencies.
     response_request: ResponseCreateRequest,
     graph_registry: Annotated[GraphRegistry, Depends(get_graph_registry)],
     checkpoint_scope: Annotated[str, Depends(get_checkpoint_scope)],
@@ -69,7 +69,7 @@ async def create_response(  # ruff: ignore[too-many-arguments, too-many-position
 
 
 @router.get("/responses/{response_id}", response_model=Response)
-async def retrieve_response(  # ruff: ignore[too-many-arguments] - Explicit FastAPI dependencies.
+async def retrieve_response(  # ruff: ignore[too-many-parameters] - Explicit FastAPI dependencies.
     response_id: str,
     checkpoint_scope: Annotated[str, Depends(get_checkpoint_scope)],
     background: Annotated[

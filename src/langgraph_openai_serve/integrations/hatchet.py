@@ -36,11 +36,11 @@ logger = get_logger(__name__)
 _IDEMPOTENCY_TTL = timedelta(days=1)
 
 _STATUSES: dict[RunStatus, BackgroundStatus] = {
-    RunStatus.QUEUED: "queued",
-    RunStatus.RUNNING: "in_progress",
-    RunStatus.COMPLETED: "completed",
-    RunStatus.FAILED: "failed",
-    RunStatus.CANCELLED: "cancelled",
+    "QUEUED": "queued",
+    "RUNNING": "in_progress",
+    "COMPLETED": "completed",
+    "FAILED": "failed",
+    "CANCELLED": "cancelled",
 }
 
 HatchetBackgroundTask = Standalone[BackgroundJob, dict[str, JsonValue]]
@@ -105,7 +105,7 @@ class _TopicPublisher:
             return
         is_delta = isinstance(event, ResponseTextDeltaEvent)
         task = asyncio.create_task(
-            self._streams.publish(
+            self._streams.aio_publish(
                 _topic(self._run_id),
                 event.model_dump_json(by_alias=True),
                 batch_timeout=_DELTA_BATCH_TIMEOUT if is_delta else None,
@@ -225,7 +225,7 @@ class HatchetBackgroundBackend:
             # A Response ID can name another run in the same Hatchet tenant.
             return None
         task_run = next(iter(details.task_runs.values()), None)
-        completed = details.status is RunStatus.COMPLETED
+        completed = details.status == "COMPLETED"
         return BackgroundRun(
             id=run_id,
             job=job,
@@ -252,7 +252,7 @@ class HatchetBackgroundBackend:
         cursor = None
         try:
             while True:
-                events = self._streams.subscribe(_topic(run_id), cursor=cursor)
+                events = self._streams.aio_subscribe(_topic(run_id), cursor=cursor)
                 async with aclosing(events):
                     async for event in events:
                         cursor = event.cursor
