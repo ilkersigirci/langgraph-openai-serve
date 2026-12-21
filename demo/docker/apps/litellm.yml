@@ -33,8 +33,6 @@ services:
       LITELLM_MASTER_KEY: $OPENAI_GATEWAY_API_KEY
       STORE_MODEL_IN_DB: "true"
       STORE_PROMPTS_IN_SPEND_LOGS: "true"
-      # The image keeps these models' LGOS metadata on /v1/models.
-      UPSTREAM_MODEL_METADATA_PREFIXES: lgos
       OPENAI_BASE_URL: http://lgos-files-api:8000/v1
       OPENAI_API_KEY: DUMMY
       LGOS_MCP_AUTH_TOKEN: $LGOS_MCP_AUTH_TOKEN

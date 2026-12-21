@@ -1,6 +1,6 @@
 model_list:
   # Every graph of the demo API: with the litellm_proxy provider, LiteLLM asks the
-  # API for its models. UPSTREAM_MODEL_METADATA_PREFIXES adds their metadata.
+  # API for its models, and upstream_model_metadata keeps their LGOS metadata.
   - model_name: lgos/*
     litellm_params:
       model: litellm_proxy/*
@@ -8,6 +8,7 @@ model_list:
       api_key: DUMMY
     model_info:
       supports_native_streaming: true
+      upstream_model_metadata: true
   # A separate API behind the same namespace: the more specific name wins.
   - model_name: lgos/coding-agent
     litellm_params:
@@ -16,6 +17,7 @@ model_list:
       api_key: DUMMY
     model_info:
       supports_native_streaming: true
+      upstream_model_metadata: true
   # These forward to the configured upstream, the OpenAI API by default, under
   # the IDs Bifrost uses. Each sets api_base and api_key because this container's
   # OPENAI_* defaults target the Files API.

@@ -132,9 +132,8 @@ parameter, which OpenAI SDKs send with `extra_query`.
 One wildcard model covers every graph of an API, including those it adds later.
 The public
 [`homeserver-litellm` image](https://github.com/ilkersigirci/homeserver-docker/tree/main/Dockerfiles/LiteLLM#upstream-model-metadata)
-keeps each graph's LGOS metadata on `GET /v1/models`. Name the prefixes it
-applies to in LiteLLM's environment, such as
-`UPSTREAM_MODEL_METADATA_PREFIXES=reports`, then add the model:
+keeps each graph's LGOS metadata on `GET /v1/models` for any deployment whose
+Model Info sets `"upstream_model_metadata": true`. Add the model:
 
 === "Admin UI"
 
@@ -147,7 +146,7 @@ applies to in LiteLLM's environment, such as
     | Public Model Name | `reports/*` |
     | API Base | The API's `/v1` URL as LiteLLM reaches it |
     | API Key | The API's key, or `DUMMY` for an API without one |
-    | Advanced Settings → Model Info | `{"supports_native_streaming": true}` |
+    | Advanced Settings → Model Info | `{"supports_native_streaming": true, "upstream_model_metadata": true}` |
 
 === "config.yaml"
 
@@ -160,6 +159,7 @@ applies to in LiteLLM's environment, such as
           api_key: DUMMY
         model_info:
           supports_native_streaming: true
+          upstream_model_metadata: true
     ```
 
 Clients call a graph as `reports/chat`. A new graph works at once, and LiteLLM
@@ -169,8 +169,8 @@ LiteLLM's name for the provider type, so keep it as is: the Public Model Name
 alone sets your prefix.
 
 One wildcard covers one API address. Give every further API its own prefix, such
-as `sales/*` or `reports/ankara/*`; the more specific name wins, and
-`UPSTREAM_MODEL_METADATA_PREFIXES=reports` covers everything under `reports/`. A
+as `sales/*` or `reports/ankara/*`; the more specific name wins, and each
+separate entry sets `upstream_model_metadata: true` on its own Model Info. A
 key or team needs access to each prefix it should list.
 
 !!! warning "The same Public Model Name means replicas"
