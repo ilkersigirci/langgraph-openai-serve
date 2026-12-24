@@ -2,7 +2,7 @@ services:
   lgos-bifrost:
     container_name: lgos-bifrost
     profiles: [bifrost]
-    image: maximhq/bifrost:v2.9.0@sha256:39bd5dd8eb9c827e23521d8814b7b620e68b6a85e5ba6c6f49f59180893870f5
+    image: maximhq/bifrost:v2.9.2@sha256:1d0a243bf1d1c3e52c4673e0b8a0fca937774c3172e46023d1b5865cde76352e
     restart: "no"
     user: "$PUID:$PGID"
     read_only: true
